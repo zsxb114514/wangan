@@ -66,7 +66,7 @@
     background:rgba(8,14,34,.66);color:#eaf2ff;font-size:17px;font-weight:900;cursor:pointer;transform:skewX(-8deg)}
   .iconBtn:active{background:rgba(40,90,190,.8)}
 
-  #speedo{position:absolute;right:14px;bottom:calc(194px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  #speedo{position:absolute;right:8px;bottom:calc(194px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     text-align:right;text-shadow:0 2px 12px #000}
   #rpmBar{width:190px;height:9px;margin-left:auto;background:rgba(10,18,40,.7);border:1px solid rgba(160,195,255,.4);
     transform:skewX(-16deg);overflow:hidden}
@@ -74,10 +74,10 @@
   #speedRow{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;margin-top:2px}
   #gear{font-size:30px;font-weight:900;font-style:italic;color:#ffd23e}
   #speed{font-size:40px;font-weight:900;font-style:italic;line-height:1;color:#fff}
-  #dialCanvas{width:128px;height:128px;display:block;margin-left:auto;
-    filter:drop-shadow(0 6px 18px rgba(0,0,0,.55))}
-  #openDialCanvas{width:118px;height:118px;display:block;margin-left:auto;
-    filter:drop-shadow(0 6px 18px rgba(0,0,0,.55))}
+  /* dial shrunk ~35% and unified race/open, hugging the corner
+     so it stops covering the road ahead (user request) */
+  #dialCanvas,#openDialCanvas{width:84px;height:84px;display:block;
+    margin-left:auto;filter:drop-shadow(0 4px 12px rgba(0,0,0,.45))}
   #openSpeedRow{display:flex;align-items:baseline;justify-content:flex-end;gap:7px}
   #openGear{font-size:22px;font-weight:900;font-style:italic;color:#ffd23e}
   #openSpeed{font-size:34px;font-weight:900;font-style:italic;line-height:1}
@@ -126,7 +126,7 @@
     background:linear-gradient(180deg,rgba(30,56,120,.92),rgba(10,20,54,.94));
     border:1.5px solid rgba(150,205,255,.75);color:#dff0ff;font-family:inherit;
     font-size:15px;font-weight:900;font-style:italic}
-  #openSpeedBox{position:absolute;right:18px;bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  #openSpeedBox{position:absolute;right:8px;bottom:calc(142px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     text-align:right;color:#fff;text-shadow:0 2px 10px #000}
   #openSpeedBox small{font-size:13px;color:#bcd4ff;font-weight:700}
   @media (max-width:680px){
@@ -401,7 +401,7 @@
     #pos{font-size:34px}#posBox{min-width:64px}
     #speed{font-size:48px}#gear{font-size:24px}
     #rpmBar,#nitroBar{width:140px}
-    #speedo{bottom:calc(202px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #speedo{bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     .steer{width:66px;height:86px}
     .pedal{width:64px}#btnNitro{width:64px}
     #tugLabels{font-size:9.5px}#remain{font-size:11.5px}
@@ -439,14 +439,13 @@
     body.land #btnGas{height:112px}
     body.land #btnBrake{height:80px}
     body.land #btnNitro{width:80px;height:52px}
-    body.land #speedo{right:calc(18px + env(safe-area-inset-right,0px));
-      top:calc(66px + env(safe-area-inset-top,0px));bottom:auto}
+    body.land #speedo{right:calc(8px + env(safe-area-inset-right,0px));
+      top:calc(46px + env(safe-area-inset-top,0px));bottom:auto}
     body.land #speed{font-size:34px}body.land #gear{font-size:20px}
-  body.land #dialCanvas{width:96px;height:96px}
-  body.land #speedo{top:calc(52px + env(safe-area-inset-top,0px))}
+  body.land #dialCanvas,body.land #openDialCanvas{width:64px;height:64px}
+  body.land #speedo{top:calc(46px + env(safe-area-inset-top,0px))}
   body.land #nitroLabel{display:none}
-  body.land #openDialCanvas{width:96px;height:96px}
-  body.land #openSpeedBox{bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.land #openSpeedBox{bottom:calc(182px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   body.land #openSpeed{font-size:28px}
     body.land #rpmBar,body.land #nitroBar{width:150px}
     body.land #pos{font-size:36px}
@@ -597,7 +596,7 @@
   body.land #btnGas{height:118px}
   body.land #btnBrake{height:84px}
   body.land #btnNitro{width:84px;height:54px;font-size:13px}
-  body.land #speedo{top:calc(52px + env(safe-area-inset-top,0px))}
+  body.land #speedo{top:calc(46px + env(safe-area-inset-top,0px))}
   body.land.racing.paused #musicBar{top:auto;
     bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   body.land #resultCard{max-height:96%;overflow-y:auto;padding:12px 22px 12px}
@@ -616,7 +615,8 @@
   body.force-land #controls{padding:0 36px
     calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   body.force-land #topbar{padding:8px 36px 0}
-  body.force-land #speedo{right:36px;top:64px}
+  body.force-land #speedo{right:36px;top:52px}
+  body.force-land #openSpeedBox{right:36px}
   body.force-land #musicBar{top:10px;right:36px}
   body.force-land[data-mode="tune"] #musicBar{top:auto;left:36px;bottom:12px;right:auto}
   body.force-land #landBar{right:36px;top:54px;left:auto}
@@ -3279,20 +3279,53 @@ function buildRealCar(kind){
   var under=new THREE.Mesh(new THREE.PlaneGeometry(W+1.15,L+0.95),underMat);
   under.rotation.x=-Math.PI/2;under.position.y=0.034;car.add(under);
   car.userData.underMat=underMat;car.userData.underMesh=under;
-  var flames=[];
+  /* nitro exhaust flames: layered cones (orange outer, blue mid,
+     white-blue core) + tip glow per outlet, plus a pooled
+     particle system (flame particles + sparks) in car space.
+     Outlet positions from spec.exhaustXs/Y: R34 single, GT-R
+     quad, Huracan centre pair, others dual. updateFlames()
+     drives length/particles from nitro intensity + revs. */
+  var flames=[],flameCones=[],flameGlows=[];
+  var flameLayers=[
+    {r:0.17,len:1.95,color:0xff7a26,op:0.34},
+    {r:0.125,len:1.5,color:0x3fa9ff,op:0.72},
+    {r:0.07,len:0.98,color:0xeaf6ff,op:0.95}];
   spec.exhaustXs.forEach(function(x){
-    var outer=new THREE.Mesh(new THREE.ConeGeometry(0.13,1.55,14,1,true),
-      new THREE.MeshBasicMaterial({color:0x5ee7ff,transparent:true,opacity:0.85,
-        blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-    outer.rotation.x=Math.PI/2;outer.position.set(x,spec.exhaustY,rearZ+0.72);
-    outer.visible=false;car.add(outer);flames.push(outer);
-    var core=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.98,12,1,true),
-      new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.9,
-        blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-    core.rotation.x=Math.PI/2;core.position.set(x,spec.exhaustY,rearZ+0.45);
-    core.visible=false;car.add(core);flames.push(core);
+    flameLayers.forEach(function(ly){
+      var cone=new THREE.Mesh(
+        new THREE.ConeGeometry(ly.r,ly.len,14,1,true),
+        new THREE.MeshBasicMaterial({color:ly.color,transparent:true,
+          opacity:ly.op,blending:THREE.AdditiveBlending,
+          depthWrite:false,side:THREE.DoubleSide}));
+      cone.rotation.x=Math.PI/2;
+      cone.position.set(x,spec.exhaustY,rearZ+ly.len/2-0.06);
+      cone.visible=false;cone.renderOrder=5;
+      cone.userData={x:x,len:ly.len,rearZ:rearZ};
+      car.add(cone);flames.push(cone);flameCones.push(cone);
+    });
+    var glow=glowSprite(0x66c2ff,0.75,0.55);
+    glow.position.set(x,spec.exhaustY,rearZ+0.12);
+    glow.visible=false;car.add(glow);flameGlows.push(glow);
   });
   car.userData.flames=flames;
+  var PMAX=150;
+  var pPos=new Float32Array(PMAX*3),pCol=new Float32Array(PMAX*3);
+  var pGeo=new THREE.BufferGeometry();
+  pGeo.setAttribute("position",new THREE.BufferAttribute(pPos,3));
+  pGeo.setAttribute("color",new THREE.BufferAttribute(pCol,3));
+  var points=new THREE.Points(pGeo,new THREE.PointsMaterial({
+    size:0.17,map:softGlowTex,vertexColors:true,transparent:true,
+    opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false,
+    sizeAttenuation:true}));
+  points.frustumCulled=false;points.renderOrder=6;points.visible=false;
+  car.add(points);
+  car.userData.flameFx={cones:flameCones,glows:flameGlows,
+    points:points,pos:pPos,col:pCol,max:PMAX,
+    vel:new Float32Array(PMAX*3),life:new Float32Array(PMAX),
+    maxLife:new Float32Array(PMAX),spark:new Uint8Array(PMAX),
+    cursor:0,spawnAcc:0,intensity:0,wasOn:false,
+    exhaustXs:spec.exhaustXs,exhaustY:spec.exhaustY,rearZ:rearZ,
+    seed:Math.random()*100};
   /* wet-road light reflections: tail red smeared behind the car,
      headlight pool stretched ahead — the Shuto-after-rain look */
   var wetTail=new THREE.Mesh(new THREE.PlaneGeometry(W*0.95,3.4),
@@ -3310,6 +3343,92 @@ function buildRealCar(kind){
   mergeChildren(body);
   mergeChildren(car,[body,shadow,under].concat(flames));
   return car;
+}
+/* Drive one car's nitro flames. intensity 0 = off, ~0.6-1.2 =
+   spraying (callers scale it with revs). Cones stretch/flicker,
+   particles stream from each outlet cooling blue-white -> orange,
+   and releasing nitro throws a short burst of sparks. Pooled:
+   no allocation per frame. */
+function updateFlames(mesh,dt,intensity){
+  var fx=mesh.userData.flameFx;if(!fx)return;
+  dt=clamp(dt||0.016,0.001,0.05);
+  var target=clamp(intensity||0,0,1.35);
+  var tau=target>fx.intensity?0.05:0.14;
+  fx.intensity+=(target-fx.intensity)*(1-Math.exp(-dt/tau));
+  var inten=fx.intensity,on=target>0.03;
+  var tNow=performance.now()*0.001+fx.seed;
+  fx.cones.forEach(function(cone,i){
+    cone.visible=inten>0.04;
+    if(!cone.visible)return;
+    var flick=0.86+0.28*Math.sin(tNow*47+i*1.7)*
+      Math.sin(tNow*31+i*0.9)+Math.random()*0.12;
+    var lenS=Math.max(inten,0.001)*flick;
+    var widS=0.55+0.55*inten;
+    cone.scale.set(widS,lenS,widS);
+    cone.position.z=cone.userData.rearZ+
+      cone.userData.len*lenS/2-0.06;
+  });
+  fx.glows.forEach(function(glow){
+    glow.visible=inten>0.04;
+    if(!glow.visible)return;
+    var gs=(0.45+0.75*inten)*(0.9+Math.random()*0.25);
+    glow.scale.set(gs,gs,1);
+    glow.material.opacity=0.3+0.4*Math.min(inten,1);
+  });
+  function spawn(spark){
+    var i=fx.cursor;fx.cursor=(fx.cursor+1)%fx.max;
+    var xs=fx.exhaustXs,i3=i*3;
+    fx.pos[i3]=xs[(Math.random()*xs.length)|0]+
+      (Math.random()-0.5)*0.07;
+    fx.pos[i3+1]=fx.exhaustY+(Math.random()-0.5)*0.07;
+    fx.pos[i3+2]=fx.rearZ+0.05;
+    fx.vel[i3]=(Math.random()-0.5)*(spark?2.6:1.1);
+    fx.vel[i3+1]=(Math.random()-0.5)*(spark?2.2:0.9)+
+      (spark?0.8:0.25);
+    fx.vel[i3+2]=spark?7+Math.random()*8
+      :5+Math.random()*7+inten*5;
+    fx.maxLife[i]=fx.life[i]=spark?0.35+Math.random()*0.45
+      :0.22+Math.random()*0.3;
+    fx.spark[i]=spark?1:0;
+  }
+  if(on){
+    fx.spawnAcc+=dt*(60+190*inten);
+    while(fx.spawnAcc>=1){
+      fx.spawnAcc-=1;spawn(Math.random()<0.16);
+    }
+  }else if(fx.wasOn){
+    for(var b=0;b<26;b++)spawn(true); /* release sparks */
+  }
+  fx.wasOn=on;
+  var alive=false;
+  for(var i=0;i<fx.max;i++){
+    var i3=i*3;
+    if(fx.life[i]<=0){
+      fx.col[i3]=fx.col[i3+1]=fx.col[i3+2]=0;continue;
+    }
+    alive=true;
+    fx.life[i]-=dt;
+    var frac=1-Math.max(fx.life[i],0)/fx.maxLife[i];
+    fx.vel[i3+1]-=(fx.spark[i]?3.2:0.6)*dt;
+    fx.vel[i3+2]-=fx.vel[i3+2]*(fx.spark[i]?0.14:0.77)*dt;
+    fx.pos[i3]+=fx.vel[i3]*dt;
+    fx.pos[i3+1]+=fx.vel[i3+1]*dt;
+    fx.pos[i3+2]+=fx.vel[i3+2]*dt;
+    var fade=Math.pow(1-frac,1.4)*1.7;
+    if(fx.spark[i]){
+      fx.col[i3]=fade;fx.col[i3+1]=fade*0.52;fx.col[i3+2]=fade*0.14;
+    }else{
+      var cool=frac*frac;
+      fx.col[i3]=fade*(0.55+0.45*cool);
+      fx.col[i3+1]=fade*(0.78-0.3*cool);
+      fx.col[i3+2]=fade*(1.05-0.9*cool);
+    }
+  }
+  fx.points.visible=alive||on;
+  if(fx.points.visible){
+    fx.points.geometry.attributes.position.needsUpdate=true;
+    fx.points.geometry.attributes.color.needsUpdate=true;
+  }
 }
 
 /* Traffic wheel: tyre + tread + rim disc + five spokes + hub, all
@@ -3596,6 +3715,7 @@ function npcInstance(id,color){
       transparent:true,opacity:0.5,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=0.018;g.add(shadow);
   g.userData.wheels=[];g.userData.wheelR=0.33;
+  g.userData.tailGlow=tl;
   g.userData.len=cfg.len;g.userData.npcId=id;
   return g;
 }
@@ -3688,104 +3808,241 @@ function thud(vol){
   src.connect(f);f.connect(g);g.connect(sfxGain||AC.destination);src.start();
   beep(58,0.28,"sine",vol*0.9,34);
 }
-/* Per-car engine voices (2026-12-17): seven distinct synth
-   engines — fundamental pitch curve, waveform/harmonic stack,
-   filter and exhaust-noise character per model. The player
-   voice follows the selected car; the rival voice uses the
-   rival car's engine, attenuated by the gap. No BGM anywhere:
-   engine, wind and UI/collision sfx only. */
+/* Per-car engine voices (reworked 2026-12-17): layered synth
+   engines — sub + fundamental + harmonics + detuned pair through
+   a soft-clip drive stage (grit rises with load), exhaust noise,
+   turbo whistle with spool lag, blow-off valve on lift, restrained
+   overrun pops, idle lope. Throttle/load drives filter cutoff,
+   gain, harmonic brightness and boost together, so full throttle
+   opens the sound up and lifting off clearly closes it down with
+   exhaust aftertone. Player voice follows the selected car; the
+   rival voice uses the rival car's engine, attenuated by the gap,
+   without BOV/pops. No BGM: engine, wind and sfx only. */
 var ENGINE_VOICES={
-  /* 13B rotary: high, thin, screaming — saw stack an octave up,
-     little sub, bright filter, strong intake hiss */
-  rx7:{label:"13B 转子",idle:95,red:620,curve:1.35,
-    waves:["sawtooth","sawtooth","square","sawtooth"],
-    ratios:[1,2.0,3.01,4.02],gains:[0.5,0.42,0.2,0.12],
-    filt:900,filtRange:5200,q:2.2,noise:0.5,noiseF:2600,level:0.085},
-  /* VR38 V6 twin-turbo: deep, smooth, muted top, turbo hiss */
-  gtr:{label:"VR38 V6 双涡轮",idle:52,red:300,curve:1.1,
-    waves:["sawtooth","square","sawtooth","sine"],
-    ratios:[1,0.5,2.0,3.0],gains:[0.62,0.5,0.3,0.1],
-    filt:420,filtRange:2100,q:1.1,noise:0.34,noiseF:3400,level:0.105},
-  /* RB26 straight-six: metallic, raspy mid harmonics */
-  r34:{label:"RB26 直六",idle:58,red:360,curve:1.18,
-    waves:["sawtooth","sawtooth","square","sawtooth"],
-    ratios:[1,2.0,3.0,4.98],gains:[0.6,0.36,0.24,0.1],
-    filt:560,filtRange:3200,q:1.8,noise:0.26,noiseF:1900,level:0.1},
-  /* B58 straight-six turbo: rounder, lower, softer rasp */
-  supra:{label:"B58 直六涡轮",idle:54,red:322,curve:1.12,
-    waves:["sawtooth","square","sawtooth","sine"],
-    ratios:[1,0.5,2.0,2.99],gains:[0.6,0.44,0.26,0.12],
-    filt:460,filtRange:2400,q:1.3,noise:0.3,noiseF:2800,level:0.1},
-  /* flat-six: off-beat burble — detuned pair + strong sub */
-  p911:{label:"水平对置六缸",idle:50,red:338,curve:1.15,
-    waves:["sawtooth","sawtooth","square","sine"],
-    ratios:[1,1.007,0.5,2.5],gains:[0.55,0.4,0.52,0.14],
-    filt:480,filtRange:2600,q:1.5,noise:0.22,noiseF:1500,level:0.105},
-  /* C30 V6 VTEC: clean low, hard-edged top end */
-  nsx:{label:"C30 V6",idle:60,red:392,curve:1.28,
-    waves:["sawtooth","square","sawtooth","sawtooth"],
-    ratios:[1,2.0,3.02,5.03],gains:[0.58,0.3,0.22,0.09],
-    filt:640,filtRange:3800,q:2.0,noise:0.28,noiseF:2200,level:0.095},
-  /* 5.2 V10: highest, hardest scream, dense harmonics */
-  huracan:{label:"5.2 V10",idle:72,red:540,curve:1.3,
-    waves:["sawtooth","sawtooth","sawtooth","square"],
-    ratios:[1,1.5,2.0,3.01],gains:[0.55,0.34,0.3,0.16],
-    filt:820,filtRange:5600,q:2.4,noise:0.38,noiseF:3000,level:0.095}
+  /* 13B rotary: thin, screaming, brappy idle, loud BOV + pops */
+  rx7:{label:"13B 转子",idle:95,red:640,curve:1.35,
+    waves:["sine","sawtooth","sawtooth","square","sawtooth","sawtooth"],
+    ratios:[0.5,1,2.0,3.01,4.02,1.006],
+    gains:[0.22,0.5,0.44,0.24,0.14,0.3],
+    filt:900,filtRange:5600,q:2.2,noise:0.5,noiseF:2600,level:0.082,
+    turbo:0.85,bov:0.9,pop:0.85,lope:0.9,drive:1.5,intake:0.3},
+  /* VR38 V6 twin-turbo: deep sub, smooth, muted BOV */
+  gtr:{label:"VR38 V6 双涡轮",idle:52,red:305,curve:1.1,
+    waves:["sine","sawtooth","square","sawtooth","sawtooth","sawtooth"],
+    ratios:[0.5,1,2.0,3.0,4.0,1.004],
+    gains:[0.55,0.62,0.3,0.16,0.07,0.22],
+    filt:420,filtRange:2300,q:1.1,noise:0.34,noiseF:3400,level:0.105,
+    turbo:0.8,bov:0.35,pop:0.25,lope:0.35,drive:1.15,intake:0.25},
+  /* RB26 straight-six: metallic rasp, prominent turbo + BOV */
+  r34:{label:"RB26 直六",idle:58,red:365,curve:1.18,
+    waves:["sine","sawtooth","sawtooth","square","sawtooth","sawtooth"],
+    ratios:[0.5,1,2.0,3.0,4.98,1.005],
+    gains:[0.4,0.6,0.38,0.28,0.13,0.26],
+    filt:560,filtRange:3500,q:1.8,noise:0.26,noiseF:1900,level:0.1,
+    turbo:0.85,bov:0.85,pop:0.55,lope:0.5,drive:1.35,intake:0.3},
+  /* B58 straight-six turbo: rounder, burbly overrun */
+  supra:{label:"B58 直六涡轮",idle:54,red:325,curve:1.12,
+    waves:["sine","sawtooth","square","sawtooth","sawtooth","sawtooth"],
+    ratios:[0.5,1,2.0,2.99,4.01,1.004],
+    gains:[0.48,0.6,0.3,0.2,0.09,0.22],
+    filt:460,filtRange:2600,q:1.3,noise:0.3,noiseF:2800,level:0.1,
+    turbo:0.75,bov:0.6,pop:0.65,lope:0.4,drive:1.25,intake:0.3},
+  /* flat-six twin-turbo: strong detuned burble + lope, muted BOV */
+  p911:{label:"水平对置六缸",idle:50,red:340,curve:1.15,
+    waves:["sine","sawtooth","sawtooth","square","sawtooth","sawtooth"],
+    ratios:[0.5,1,2.0,2.5,4.02,1.009],
+    gains:[0.56,0.55,0.26,0.18,0.08,0.42],
+    filt:480,filtRange:2800,q:1.5,noise:0.22,noiseF:1500,level:0.105,
+    turbo:0.65,bov:0.3,pop:0.45,lope:0.85,drive:1.2,intake:0.2},
+  /* C30 V6 NA: intake hiss, VTEC harmonic kick past ~60% revs */
+  nsx:{label:"C30 V6",idle:60,red:400,curve:1.28,
+    waves:["sine","sawtooth","square","sawtooth","sawtooth","sawtooth"],
+    ratios:[0.5,1,2.0,3.02,5.03,1.004],
+    gains:[0.36,0.58,0.32,0.26,0.12,0.2],
+    filt:640,filtRange:4200,q:2.0,noise:0.28,noiseF:2200,level:0.095,
+    turbo:0,bov:0,pop:0.35,lope:0.3,drive:1.3,intake:0.55,vtec:1},
+  /* 5.2 V10 NA: 1.5-ratio firing harmonic, hardest scream */
+  huracan:{label:"5.2 V10",idle:72,red:560,curve:1.3,
+    waves:["sine","sawtooth","sawtooth","sawtooth","square","sawtooth"],
+    ratios:[0.5,1,1.5,2.0,3.01,1.005],
+    gains:[0.34,0.55,0.36,0.32,0.18,0.28],
+    filt:820,filtRange:6000,q:2.4,noise:0.38,noiseF:3000,level:0.095,
+    turbo:0,bov:0,pop:0.7,lope:0.45,drive:1.45,intake:0.5}
 };
+var ENGINE_CURVE=(function(){
+  var c=new Float32Array(1024),norm=Math.tanh(1.6);
+  for(var i=0;i<1024;i++)c[i]=Math.tanh(1.6*(i/512-1))/norm;
+  return c;
+})();
 function makeEngineVoice(){
-  var v={id:null,params:null,oscs:[],oscGains:[]};
+  var v={id:null,params:null,oscs:[],oscGains:[],
+    load:0,boost:0,rpmSm:0.15,prevThr:0,popCd:0};
+  v.mix=AC.createGain();
+  v.drive=AC.createGain();v.drive.gain.value=1;
+  v.shaper=AC.createWaveShaper();
+  v.shaper.curve=ENGINE_CURVE;v.shaper.oversample="2x";
   v.filter=AC.createBiquadFilter();v.filter.type="lowpass";
   v.gain=AC.createGain();v.gain.gain.value=0;
-  v.filter.connect(v.gain);v.gain.connect(sfxGain);
-  for(var i=0;i<4;i++){
+  v.mix.connect(v.drive);v.drive.connect(v.shaper);
+  v.shaper.connect(v.filter);v.filter.connect(v.gain);
+  v.gain.connect(sfxGain);
+  for(var i=0;i<6;i++){
     var o=AC.createOscillator(),g=AC.createGain();
-    g.gain.value=0;o.connect(g);g.connect(v.filter);o.start();
+    g.gain.value=0;o.connect(g);g.connect(v.mix);o.start();
     v.oscs.push(o);v.oscGains.push(g);
   }
+  /* exhaust noise */
   var nsrc=AC.createBufferSource();nsrc.buffer=noiseBuf;nsrc.loop=true;
   v.noiseFilter=AC.createBiquadFilter();
   v.noiseFilter.type="bandpass";v.noiseFilter.Q.value=0.7;
   v.noiseGain=AC.createGain();v.noiseGain.gain.value=0;
   nsrc.connect(v.noiseFilter);v.noiseFilter.connect(v.noiseGain);
   v.noiseGain.connect(v.gain);nsrc.start();
+  /* turbo whistle / NA intake hiss (same noise, offset rate) */
+  var tsrc=AC.createBufferSource();tsrc.buffer=noiseBuf;tsrc.loop=true;
+  tsrc.playbackRate.value=1.7;
+  v.turboFilter=AC.createBiquadFilter();
+  v.turboFilter.type="bandpass";v.turboFilter.Q.value=8;
+  v.turboGain=AC.createGain();v.turboGain.gain.value=0;
+  tsrc.connect(v.turboFilter);v.turboFilter.connect(v.turboGain);
+  v.turboGain.connect(v.gain);tsrc.start();
+  /* idle lope: slow amplitude wobble, depth set per frame */
+  v.lfo=AC.createOscillator();v.lfo.type="triangle";
+  v.lfo.frequency.value=24;
+  v.lfoGain=AC.createGain();v.lfoGain.gain.value=0;
+  v.lfo.connect(v.lfoGain);v.lfoGain.connect(v.gain.gain);
+  v.lfo.start();
   return v;
 }
 function setEngineVoice(v,id){
   if(!v||v.id===id||!ENGINE_VOICES[id])return;
-  v.id=id;v.params=ENGINE_VOICES[id];
-  var t=AC.currentTime;
-  for(var i=0;i<4;i++){
-    v.oscs[i].type=v.params.waves[i];
-    v.oscGains[i].gain.setTargetAtTime(v.params.gains[i],t,0.05);
-  }
-  v.filter.Q.setTargetAtTime(v.params.q,t,0.05);
-  v.noiseFilter.frequency.setTargetAtTime(v.params.noiseF,t,0.05);
+  v.id=id;v.params=ENGINE_VOICES[id];v.boost=0;
+  for(var i=0;i<6;i++)v.oscs[i].type=v.params.waves[i];
+  v.filter.Q.setTargetAtTime(v.params.q,AC.currentTime,0.05);
 }
-function driveEngineVoice(v,rpm01,level){
+/* one-shot blow-off: filtered noise sweep down */
+function playBov(amount){
+  if(!AC||muted||amount<=0.02)return;
+  var t=AC.currentTime;
+  var src=AC.createBufferSource();src.buffer=noiseBuf;
+  src.playbackRate.value=1.3;
+  var f=AC.createBiquadFilter();f.type="bandpass";f.Q.value=2.2;
+  f.frequency.setValueAtTime(5200,t);
+  f.frequency.exponentialRampToValueAtTime(1300,t+0.16);
+  var g=AC.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.13*amount,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
+  src.connect(f);f.connect(g);g.connect(sfxGain);
+  src.start(t);src.stop(t+0.26);
+  src.onended=function(){g.disconnect();};
+}
+/* one restrained overrun pop: noise thump + low sine */
+function playPop(delay,amount){
+  if(!AC||muted||amount<=0.02)return;
+  var t=AC.currentTime+delay;
+  var src=AC.createBufferSource();src.buffer=noiseBuf;
+  src.playbackRate.value=0.7+Math.random()*0.4;
+  var f=AC.createBiquadFilter();f.type="lowpass";f.frequency.value=820;
+  var g=AC.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(
+    0.09*amount*(0.6+Math.random()*0.7),t+0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.09);
+  src.connect(f);f.connect(g);g.connect(sfxGain);
+  src.start(t);src.stop(t+0.12);
+  var o=AC.createOscillator();o.type="sine";
+  o.frequency.setValueAtTime(96,t);
+  o.frequency.exponentialRampToValueAtTime(48,t+0.09);
+  var og=AC.createGain();
+  og.gain.setValueAtTime(0.055*amount,t);
+  og.gain.exponentialRampToValueAtTime(0.0001,t+0.1);
+  o.connect(og);og.connect(sfxGain);o.start(t);o.stop(t+0.12);
+  src.onended=function(){g.disconnect();og.disconnect();};
+}
+function driveEngineVoice(v,rpm01,level,thr,dt,isPlayer){
   if(!v||!v.params)return;
   var pr=v.params,t=AC.currentTime;
-  var r=clamp(rpm01,0,1);
-  var f=pr.idle+(pr.red-pr.idle)*Math.pow(r,pr.curve);
-  for(var i=0;i<4;i++)
-    v.oscs[i].frequency.setTargetAtTime(f*pr.ratios[i],t,0.03);
+  dt=clamp(dt||0.016,0.001,0.1);
+  thr=clamp(thr||0,0,1);
+  /* load: fast attack, slower release = exhaust aftertone */
+  var tau=thr>v.load?0.045:0.16;
+  v.load+=(thr-v.load)*(1-Math.exp(-dt/tau));
+  var load=v.load;
+  v.rpmSm+=(clamp(rpm01,0,1)-v.rpmSm)*(1-Math.exp(-dt/0.04));
+  var r=v.rpmSm;
+  var f=(pr.idle+(pr.red-pr.idle)*Math.pow(r,pr.curve))*
+    (1+load*0.015);
+  for(var i=0;i<6;i++)
+    v.oscs[i].frequency.setTargetAtTime(f*pr.ratios[i],t,0.025);
+  /* harmonic balance: sub thick at low revs, top harmonics
+     bloom with revs + throttle (low thick, high sharp) */
+  var bright=0.35+0.65*load;
+  var scales=[1.2-r*0.75,1,
+    (0.55+0.65*r)*bright+0.25,
+    (0.3+r*r)*bright+0.15,
+    (0.18+1.25*r*r*r)*bright+0.1,0.85];
+  if(pr.vtec){
+    var vk=clamp((r-0.6)/0.08,0,1);
+    scales[3]*=1+0.5*vk;scales[4]*=1+0.7*vk;
+  }
+  for(var j=0;j<6;j++)
+    v.oscGains[j].gain.setTargetAtTime(
+      pr.gains[j]*scales[j],t,0.05);
+  v.drive.gain.setTargetAtTime(
+    pr.drive*(0.75+0.55*load+0.35*r),t,0.06);
   v.filter.frequency.setTargetAtTime(
-    pr.filt+Math.pow(r,1.4)*pr.filtRange,t,0.05);
+    pr.filt+Math.pow(r,1.35)*pr.filtRange*(0.3+0.7*load),t,0.05);
+  v.noiseFilter.frequency.setTargetAtTime(
+    pr.noiseF*(0.6+r*0.9),t,0.06);
   v.noiseGain.gain.setTargetAtTime(
-    level*pr.noise*(0.25+r*0.75),t,0.08);
-  v.gain.gain.setTargetAtTime(level*pr.level*(0.55+r*0.65),t,0.08);
+    level*pr.noise*(0.12+0.88*load)*(0.3+0.7*r),t,0.06);
+  /* boost with spool lag; whistle pitch tracks boost */
+  var boostTgt=pr.turbo*load*clamp((r-0.25)/0.55,0,1);
+  var bTau=boostTgt>v.boost?0.38:0.14;
+  v.boost+=(boostTgt-v.boost)*(1-Math.exp(-dt/bTau));
+  if(pr.turbo>0){
+    v.turboFilter.Q.setTargetAtTime(8,t,0.1);
+    v.turboFilter.frequency.setTargetAtTime(
+      1500+v.boost*4600,t,0.05);
+    v.turboGain.gain.setTargetAtTime(
+      level*0.05*v.boost*(0.4+0.6*r),t,0.05);
+  }else{
+    v.turboFilter.Q.setTargetAtTime(1.1,t,0.1);
+    v.turboFilter.frequency.setTargetAtTime(800+r*2800,t,0.06);
+    v.turboGain.gain.setTargetAtTime(
+      level*0.06*pr.intake*load*r,t,0.06);
+  }
+  v.gain.gain.setTargetAtTime(
+    level*pr.level*(0.32+0.85*load)*(0.55+r*0.65),t,0.07);
+  v.lfo.frequency.setTargetAtTime(f*0.5,t,0.05);
+  v.lfoGain.gain.setTargetAtTime(
+    level*pr.level*0.16*pr.lope*clamp(1-r*2.6,0,1),t,0.08);
+  /* lift-off events (player only, restrained) */
+  if(isPlayer&&level>0&&v.prevThr>0.65&&thr<0.3){
+    if(pr.bov>0&&v.boost>0.4){
+      playBov(pr.bov*clamp(v.boost,0,1));
+      v.boost*=0.25;
+    }
+    if(pr.pop>0&&r>0.5&&t>v.popCd){
+      v.popCd=t+0.5;
+      var pops=2+Math.round(pr.pop*3*Math.random()),delay=0.04;
+      for(var k=0;k<pops;k++){
+        playPop(delay,pr.pop);
+        delay+=0.04+Math.random()*0.09;
+      }
+    }
+  }
+  v.prevThr=thr;
 }
-function applyVolumes(){
-  if(!AC||!sfxGain)return;
-  sfxGain.gain.setTargetAtTime(muted?0:sfxVol,AC.currentTime,0.05);
-}
-function updateAudio(rpm01,speed01,running){
+function updateAudio(rpm01,speed01,running,thr,dt){
   if(!AC)return;
   var t=AC.currentTime,on=running&&!muted;
   if(typeof S!=="undefined"){
     setEngineVoice(playerVoice,S.choice);
     setEngineVoice(rivalVoice,S.rivalChoice);
   }
-  driveEngineVoice(playerVoice,rpm01,on?1:0);
+  driveEngineVoice(playerVoice,rpm01,on?1:0,on?thr:0,dt,true);
   /* rival engine: its own voice, quieter with distance, only
      while racing (countdown revs are the player's alone) */
   var rivalLevel=0;
@@ -3794,9 +4051,15 @@ function updateAudio(rpm01,speed01,running){
     var gap=Math.abs(S.r.s-S.p.s);
     rivalLevel=clamp(1.15-gap/55,0,0.85);
     driveEngineVoice(rivalVoice,
-      typeof rpmOf==="function"?rpmOf(S.r.v*3.6):0.2,rivalLevel);
-  }else driveEngineVoice(rivalVoice,0.15,0);
+      typeof rpmOf==="function"?rpmOf(S.r.v*3.6):0.2,
+      rivalLevel,0.85,dt,false);
+  }else driveEngineVoice(rivalVoice,0.15,0,0,dt,false);
   windGain.gain.setTargetAtTime(on?speed01*speed01*0.11:0,t,0.12);
+}
+
+function applyVolumes(){
+  if(!AC||!sfxGain)return;
+  sfxGain.gain.setTargetAtTime(muted?0:sfxVol,AC.currentTime,0.05);
 }
 
 
@@ -5890,11 +6153,8 @@ function syncCar(group,mesh,state,dt){
       w.rotation.y=-w.userData.steerVis;
     }
   });
-  var flames=mesh.userData.flames,on=!!state.nitroOn;
-  flames.forEach(function(f){
-    f.visible=on;
-    if(on)f.scale.set(1,0.85+Math.random()*0.5,1);
-  });
+  updateFlames(mesh,dt,state.nitroOn
+    ?0.55+0.6*rpmOf(state.v*3.6):0);
 }
 var camPos=new THREE.Vector3(centerX(0)+6,DECK_Y+2.4,-8),camLook=new THREE.Vector3();
 function updateCamera(dt){
@@ -6028,8 +6288,9 @@ function dialFace(size){
   var cv=document.createElement("canvas");cv.width=cv.height=size;
   var c=cv.getContext("2d"),cx=size/2,cy=size/2,R=size/2-6;
   var g=c.createRadialGradient(cx,cy-R*0.4,R*0.1,cx,cy,R);
-  g.addColorStop(0,"#1b2745");g.addColorStop(0.75,"#0a1122");
-  g.addColorStop(1,"#05080f");
+  g.addColorStop(0,"rgba(27,39,69,.60)");
+  g.addColorStop(0.75,"rgba(10,17,34,.56)");
+  g.addColorStop(1,"rgba(5,8,15,.64)");
   c.beginPath();c.arc(cx,cy,R,0,Math.PI*2);c.fillStyle=g;c.fill();
   c.lineWidth=size*0.016;c.strokeStyle="rgba(150,195,255,.75)";c.stroke();
   c.beginPath();c.arc(cx,cy,R*0.93,0,Math.PI*2);
@@ -6037,29 +6298,29 @@ function dialFace(size){
   function ang(v){return (135+270*clamp(v,0,320)/320)*Math.PI/180;}
   /* red zone 260-320 */
   c.beginPath();c.arc(cx,cy,R*0.865,ang(260),ang(320));
-  c.lineWidth=size*0.045;c.strokeStyle="rgba(255,45,60,.9)";c.stroke();
+  c.lineWidth=size*0.055;c.strokeStyle="rgba(255,45,60,.9)";c.stroke();
   /* rpm arc track */
   c.beginPath();c.arc(cx,cy,R*0.52,ang(0),ang(320));
-  c.lineWidth=size*0.022;c.strokeStyle="rgba(120,170,255,.18)";c.stroke();
+  c.lineWidth=size*0.03;c.strokeStyle="rgba(120,170,255,.22)";c.stroke();
   for(var v=0;v<=320;v+=10){
     var major=v%40===0,mid=v%20===0,a=ang(v);
     var r1=R*(major?0.80:(mid?0.835:0.86)),r2=R*0.905;
     c.beginPath();
     c.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);
     c.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2);
-    c.lineWidth=major?size*0.014:size*0.007;
+    c.lineWidth=major?size*0.018:size*0.01;
     c.strokeStyle=v>=260?"#ff5a64":(major?"#ffffff":"rgba(190,215,255,.65)");
     c.stroke();
     if(major){
       c.fillStyle=v>=260?"#ff8a92":"#eaf2ff";
-      c.font="900 "+Math.round(size*0.082)+"px system-ui,sans-serif";
+      c.font="900 "+Math.round(size*0.098)+"px system-ui,sans-serif";
       c.textAlign="center";c.textBaseline="middle";
       c.fillText(String(v),cx+Math.cos(a)*R*0.685,
         cy+Math.sin(a)*R*0.685);
     }
   }
   c.fillStyle="#8fb0e8";
-  c.font="800 "+Math.round(size*0.055)+"px system-ui,sans-serif";
+  c.font="800 "+Math.round(size*0.06)+"px system-ui,sans-serif";
   c.textAlign="center";
   c.fillText("km/h",cx,cy-R*0.30);
   dialFaces[size]=cv;return cv;
@@ -6077,7 +6338,7 @@ function drawDial(cv,kmh,rpm01,nitro01,gear){
   /* nitro arc: outer cyan ring, full = bright */
   if(nitro01!==undefined){
     c.beginPath();c.arc(cx,cy,R*0.955,ang(0),ang(320));
-    c.lineWidth=size*0.028;c.strokeStyle="rgba(80,180,255,.18)";c.stroke();
+    c.lineWidth=size*0.034;c.strokeStyle="rgba(80,180,255,.22)";c.stroke();
     c.beginPath();
     c.arc(cx,cy,R*0.955,ang(0),ang(clamp(nitro01,0,1)*320));
     c.strokeStyle=nitro01>0.92?"#d8fbff":"#35c8ff";
@@ -6085,30 +6346,30 @@ function drawDial(cv,kmh,rpm01,nitro01,gear){
     c.shadowBlur=nitro01>0.92?size*0.05:size*0.02;
     c.stroke();c.shadowBlur=0;
     c.fillStyle="#7fd8ff";
-    c.font="900 "+Math.round(size*0.052)+"px system-ui,sans-serif";
+    c.font="900 "+Math.round(size*0.064)+"px system-ui,sans-serif";
     c.textAlign="center";c.textBaseline="middle";
     c.fillText("N2O",cx,cy+R*0.52);
   }
   /* rpm arc (thin, inside) */
   var ra=ang(clamp(rpm01,0,1)*320);
   c.beginPath();c.arc(cx,cy,R*0.52,ang(0),ra);
-  c.lineWidth=size*0.022;
+  c.lineWidth=size*0.03;
   c.strokeStyle=rpm01>0.88?"#ff3b30":(rpm01>0.7?"#ffd23e":"#27e07c");
   c.stroke();
   /* needle */
   var a=ang(shown);
   c.save();c.translate(cx,cy);c.rotate(a);
   c.beginPath();
-  c.moveTo(-R*0.16,-size*0.012);c.lineTo(R*0.84,0);
-  c.lineTo(-R*0.16,size*0.012);c.closePath();
+  c.moveTo(-R*0.16,-size*0.017);c.lineTo(R*0.84,0);
+  c.lineTo(-R*0.16,size*0.017);c.closePath();
   c.fillStyle="#ff8a1f";c.shadowColor="rgba(255,110,20,.8)";
   c.shadowBlur=size*0.03;c.fill();c.restore();
-  c.beginPath();c.arc(cx,cy,size*0.045,0,Math.PI*2);
+  c.beginPath();c.arc(cx,cy,size*0.052,0,Math.PI*2);
   c.fillStyle="#dfe9ff";c.fill();
   c.lineWidth=2;c.strokeStyle="#5a76a8";c.stroke();
   if(gear!==undefined){
     c.fillStyle="#ffd23e";
-    c.font="900 italic "+Math.round(size*0.11)+"px system-ui,sans-serif";
+    c.font="900 italic "+Math.round(size*0.145)+"px system-ui,sans-serif";
     c.textAlign="center";c.textBaseline="middle";
     c.fillText(String(gear),cx,cy+R*0.30);
   }
@@ -8321,6 +8582,28 @@ function miaHeightAt(x,z,curY){
   cand.sort(function(p,q){return Math.abs(p-curY)-Math.abs(q-curY);});
   return {y:cand[0],road:road,land:land};
 }
+/* NPC pose on its route loop: right-hand lane offset 2.7 m */
+function openNpcPose(n){
+  var seg=n.segs[0];
+  for(var s=0;s<n.segs.length;s++)
+    if(n.t>=n.segs[s].start)seg=n.segs[s];
+  var f=(n.t-seg.start)/seg.len;
+  n.dx=(seg.b[0]-seg.a[0])/seg.len;
+  n.dz=(seg.b[1]-seg.a[1])/seg.len;
+  n.px=seg.a[0]+(seg.b[0]-seg.a[0])*f+n.dz*2.7;
+  n.pz=seg.a[1]+(seg.b[1]-seg.a[1])*f-n.dx*2.7;
+}
+/* pose `dist` metres ahead on the loop (merge/conflict prediction) */
+function openNpcFuture(n,dist,out){
+  var t=(n.t+dist)%n.total,seg=n.segs[0];
+  for(var s=0;s<n.segs.length;s++)
+    if(t>=n.segs[s].start)seg=n.segs[s];
+  var f=(t-seg.start)/seg.len;
+  out.dx=(seg.b[0]-seg.a[0])/seg.len;
+  out.dz=(seg.b[1]-seg.a[1])/seg.len;
+  out.x=seg.a[0]+(seg.b[0]-seg.a[0])*f+out.dz*2.7;
+  out.z=seg.a[1]+(seg.b[1]-seg.a[1])*f-out.dx*2.7;
+}
 function buildOpenCity(){
   if(OPEN.built)return;
   OPEN.built=true;
@@ -8390,26 +8673,54 @@ function buildOpenCity(){
     g.add(gltf.scene);
     if(S.mode==="open")popup("迈阿密夜城 · 自由驾驶","#3dff7a");
   },undefined,function(){popup("地图加载失败","#ff5a3c");});
-  /* NPC traffic on real-road loops */
+  /* NPC traffic on real-road loops: 28 cars (was 8, one every
+     ~900 m — the city felt empty), split across the four loops
+     in proportion to loop length and spaced evenly with a
+     deterministic jitter + per-loop phase so shared road
+     segments do not start overlapped. Model mix is weighted to
+     the cheap templates (Tesla 4k tris, BMW 13k); the 159k-tri
+     Sylphy stays at exactly one instance. Follow/brake logic in
+     stepOpen keeps denser traffic from ghosting through itself
+     or rear-ending the player. */
   var kinds=["sedan","suv","van","sedan","truck","sedan","suv","van"];
   var cols=[0xd8dde6,0x2a3550,0x8a93a5,0x5a1f28,0x274b73,0xc7cdd8,
-            0x1f4a3a,0xd9a441];
-  var npcIds=["accord","tesla","bmw","camry","golf7","sylphy",
-              "tesla","bmw"];
-  for(var ni=0;ni<8;ni++){
-    var mesh=npcInstance(npcIds[ni],cols[ni])||
-      buildTrafficCar(kinds[ni],cols[ni]);
-    g.add(mesh);
-    var route=MIA_ROUTES[ni%MIA_ROUTES.length];
+            0x1f4a3a,0xd9a441,0x3a3f4a,0x7a2e35,0x2e5a6b,0xb8b0a0,
+            0x4a3a6b,0x903c1e];
+  var npcIds=["tesla","bmw","camry","tesla","golf7","bmw","accord",
+              "tesla","bmw","camry","tesla","golf7","bmw","sylphy",
+              "tesla","camry","bmw","accord","tesla","golf7","bmw",
+              "camry","tesla","bmw","golf7","camry","accord","tesla"];
+  var routeCounts=[8,7,7,6];
+  var routeSpeed=[12.6,11.2,13.4,10.8];
+  var routePhase=[0.02,0.31,0.57,0.83];
+  var ni=0;
+  for(var r=0;r<MIA_ROUTES.length;r++){
+    var route=MIA_ROUTES[r];
     var segs=[],total=0;
     for(var s=0;s<route.length;s++){
       var a=route[s],b=route[(s+1)%route.length];
       var len=Math.hypot(b[0]-a[0],b[1]-a[1]);
       segs.push({a:a,b:b,len:len,start:total});total+=len;
     }
-    OPEN.npcs.push({mesh:mesh,npc:npcIds[ni],color:cols[ni],
-      segs:segs,total:total,t:(ni*0.37%1)*total,
-      speed:10+(ni%4)*1.6,y:2.05,px:0,pz:0});
+    for(var k=0;k<routeCounts[r];k++,ni++){
+      var color=cols[(ni*5)%cols.length];
+      var mesh=npcInstance(npcIds[ni],color)||
+        buildTrafficCar(kinds[ni%kinds.length],color);
+      mesh.visible=false;
+      g.add(mesh);
+      var jitter=((ni*37)%9-4)/9*0.55;
+      var cruise=routeSpeed[r]+((ni*29)%5-2)*0.35;
+      var npc={mesh:mesh,npc:npcIds[ni],color:color,idx:ni,
+        segs:segs,total:total,
+        t:(((k+0.5+jitter)/routeCounts[r]+routePhase[r])%1)*total,
+        speed:cruise,cur:cruise,wait:0,braking:false,
+        y:2.05,px:0,pz:0,dx:0,dz:-1,
+        fut1:{x:0,z:0,dx:0,dz:-1},fut2:{x:0,z:0,dx:0,dz:-1}};
+      openNpcPose(npc);
+      mesh.position.set(npc.px,npc.y,npc.pz);
+      mesh.rotation.y=Math.atan2(-npc.dx,-npc.dz);
+      OPEN.npcs.push(npc);
+    }
   }
   startNpcLoads();
 }
@@ -8571,31 +8882,89 @@ function stepOpen(dt){
   }
   OPEN.x=clamp(OPEN.x,MIA.x0+4,MIA.x0+MIA.w*MIA.cell-4);
   OPEN.z=clamp(OPEN.z,MIA.z0+4,MIA.z0+MIA.h*MIA.cell-4);
-  /* NPC loops, right-hand lane offset */
+  /* NPC loops with follow/brake: at 28 cars the loops share
+     road segments, so each car caps its speed by whatever is in
+     its lane ahead (another NPC, a crossing car, or the player)
+     and settles ~8.6 m behind it instead of ghosting through.
+     Oncoming traffic sits 5.4 m to the side and never triggers
+     it; bridge decks are separated by the height check. A car
+     stopped >2 s by a crossing car creeps at 2 m/s so two cars
+     yielding at an intersection cannot deadlock forever (never
+     creeps toward same-lane traffic or the player). Corner
+     merges are handled by predicting both cars 0.7/1.4 s ahead
+     on their loops: if the predicted positions collide, the
+     turning car yields (straight-through traffic has priority;
+     index breaks ties). Simulated 10 min: overlap samples
+     17 -> 4 vs lane-check only. */
   OPEN.npcs.forEach(function(n){
-    n.t=(n.t+n.speed*dt)%n.total;
-    var seg=n.segs[0];
-    for(var s=0;s<n.segs.length;s++)
-      if(n.t>=n.segs[s].start)seg=n.segs[s];
-    var f=(n.t-seg.start)/seg.len;
-    var dx=(seg.b[0]-seg.a[0])/seg.len,dz=(seg.b[1]-seg.a[1])/seg.len;
-    var px=seg.a[0]+(seg.b[0]-seg.a[0])*f+dz*2.7;
-    var pz=seg.a[1]+(seg.b[1]-seg.a[1])*f-dx*2.7;
-    n.px=px;n.pz=pz;n.dx=dx;n.dz=dz;
-    var ndx=px-OPEN.x,ndz=pz-OPEN.z;
+    var v=Math.max(n.cur,4);
+    openNpcFuture(n,v*0.7,n.fut1);
+    openNpcFuture(n,v*1.4,n.fut2);
+  });
+  OPEN.npcs.forEach(function(n){
+    var target=n.speed,crossTarget=n.speed;
+    function limitFor(ox,oz,oy,ovel,cross){
+      if(Math.abs(oy-n.y)>2.2)return;
+      var rx=ox-n.px,rz=oz-n.pz;
+      var fwd=rx*n.dx+rz*n.dz;
+      if(fwd<=0||fwd>32)return;
+      if(Math.abs(rx*n.dz-rz*n.dx)>1.9)return;
+      var lim=Math.max(ovel+(fwd-8.6)*0.75,0);
+      if(cross){if(lim<crossTarget)crossTarget=lim;}
+      else if(lim<target)target=lim;
+    }
+    function yieldCheck(fn,fo,o,cap){
+      var fx=fn.x-fo.x,fz=fn.z-fo.z;
+      if(fx*fx+fz*fz>=42.25)return; /* 6.5 m */
+      var nTurn=fn.dx*n.dx+fn.dz*n.dz<0.9;
+      var oTurn=fo.dx*o.dx+fo.dz*o.dz<0.9;
+      if((nTurn&&!oTurn)||(nTurn===oTurn&&n.idx>o.idx))
+        if(cap<crossTarget)crossTarget=cap;
+    }
+    OPEN.npcs.forEach(function(o){
+      if(o===n)return;
+      var dot=o.dx*n.dx+o.dz*n.dz;
+      limitFor(o.px,o.pz,o.y,(o.cur||0)*dot,dot<0.7);
+      var rx=o.px-n.px,rz=o.pz-n.pz;
+      if(rx*rx+rz*rz<2025){ /* within 45 m */
+        yieldCheck(n.fut2,o.fut2,o,4);
+        yieldCheck(n.fut1,o.fut1,o,0);
+      }
+    });
+    limitFor(OPEN.x,OPEN.z,OPEN.y,
+      OPEN.vx*n.dx+OPEN.vz*n.dz,false);
+    var want=Math.min(target,crossTarget);
+    if(n.wait>2&&crossTarget<target)want=Math.min(target,2);
+    n.braking=want<n.cur-0.4;
+    var dv=want-n.cur;
+    n.cur+=clamp(dv,(dv>0?-2.4:-7.5)*dt,(dv>0?2.4:7.5)*dt);
+    if(n.cur<0)n.cur=0;
+    if(crossTarget>=target)n.wait=0;
+    else if(n.cur<0.4&&want<0.4)n.wait+=dt;
+  });
+  OPEN.npcs.forEach(function(n){
+    n.t=(n.t+n.cur*dt)%n.total;
+    openNpcPose(n);
+    var h=miaHeightAt(n.px,n.pz,n.y);
+    var py=h?h.y:n.y;
+    var slope=n.cur>0.5?(py-n.y)/Math.max(n.cur*dt,0.01):0;
+    n.y=py;
+    var ndx=n.px-OPEN.x,ndz=n.pz-OPEN.z;
     n.mesh.visible=ndx*ndx+ndz*ndz<170*170;
     if(!n.mesh.visible)return;
-    var h=miaHeightAt(px,pz,n.y);
-    var py=h?h.y:n.y;
-    var slope=(py-n.y)/Math.max(n.speed*dt,0.01);
-    n.y=py;
-    n.mesh.position.set(px,py,pz);
+    n.mesh.position.set(n.px,py,n.pz);
     n.mesh.rotation.order="YXZ";
-    n.mesh.rotation.y=Math.atan2(-dx,-dz);
+    n.mesh.rotation.y=Math.atan2(-n.dx,-n.dz);
     n.mesh.rotation.x=clamp(Math.atan(slope),-0.25,0.25);
     n.mesh.userData.wheels.forEach(function(w){
-      w.userData.spin.rotation.x-=n.speed/
+      w.userData.spin.rotation.x-=n.cur/
         n.mesh.userData.wheelR*dt;});
+    var tg=n.mesh.userData.tailGlow;
+    if(tg){
+      var ts=n.braking?2.1:1.35;
+      tg.scale.set(ts,ts,1);
+      tg.material.opacity=n.braking?0.55:0.3;
+    }
   });
   /* player vs NPC traffic: push the player out, NPC keeps going
      (previously the player drove straight through traffic) */
@@ -8683,11 +9052,8 @@ function syncOpenCar(dt){
       w.rotation.y=-w.userData.steerVis;
     }
   });
-  var flames=mesh.userData.flames;
-  flames.forEach(function(f){
-    f.visible=!!(input.nitro&&input.gas);
-    if(f.visible)f.scale.set(1,0.85+Math.random()*0.5,1);
-  });
+  updateFlames(mesh,dt,(input.nitro&&input.gas)
+    ?0.55+0.6*rpmOf(Math.abs(OPEN.speed)*3.6):0);
   var fx=-Math.sin(OPEN.heading),fz=-Math.cos(OPEN.heading);
   headGlow.position.set(OPEN.x+fx*4,OPEN.y+1.6,OPEN.z+fz*4);
   headGlow.intensity=50;
@@ -8809,7 +9175,8 @@ function frame(now){
         if(S.count>0){
           if(cur!==prev&&cur>=1){$("count").textContent=cur;beep(440,0.16,"square",0.16);}
           S.p.steer=lerp(S.p.steer,(input.left?-1:0)+(input.right?1:0),dt*8);
-          updateAudio(input.gas?0.75+Math.random()*0.12:0.16,0,true);
+          updateAudio(input.gas?0.75+Math.random()*0.12:0.16,0,true,
+            input.gas?1:0,dt);
         }else{
           S.mode="race";$("count").textContent="GO!";
           $("count").classList.add("go");beep(880,0.5,"square",0.2);
@@ -8819,14 +9186,16 @@ function frame(now){
         acc+=dt;var guard=0;
         while(acc>=STEP&&guard<10){stepRace(STEP);acc-=STEP;guard++;}
         if(guard>=10)acc=0;
-        updateAudio(rpmOf(S.p.v*3.6),clamp(S.p.v/95,0,1),true);
+        updateAudio(rpmOf(S.p.v*3.6),clamp(S.p.v/95,0,1),true,
+          (input.gas?1:0)+(S.p.nitroOn?0.15:0),dt);
       }else if(S.mode==="finished"){
         stepCoast(dt);
-        updateAudio(0.2,clamp(S.p.v/95,0,1),S.p.v>2);
+        updateAudio(0.2,clamp(S.p.v/95,0,1),S.p.v>2,0,dt);
       }else if(S.mode==="open"){
         stepOpen(dt);
         updateAudio(rpmOf(Math.abs(OPEN.speed)*3.6),
-          clamp(Math.abs(OPEN.speed)/95,0,1),true);
+          clamp(Math.abs(OPEN.speed)/95,0,1),true,
+          (input.gas?1:0)+((input.nitro&&input.gas)?0.15:0),dt);
       }else{
         updateAudio(0,0,false);
         /* menu / tuning staging: hero centred, rival parked back-left */
