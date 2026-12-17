@@ -470,13 +470,12 @@
     font-size:12.5px;font-weight:900;font-style:italic;letter-spacing:.04em;
     padding:6px 12px;box-shadow:0 3px 0 #7a2b00,0 8px 20px rgba(255,170,20,.45)}
   #landBtn:active{transform:skewX(-8deg) translateY(3px);box-shadow:0 2px 0 #7a2b00}
-  /* unified in-game landscape toggle: small semi-transparent
-     corner icon, same phone glyph as the start screen */
+  /* unified in-game landscape toggle: icon only, small
+     semi-transparent corner button, same phone glyph as start */
   #landFab{position:absolute;z-index:12;right:12px;
     top:calc(58px + env(safe-area-inset-top,0px));
-    height:34px;padding:0 11px;cursor:pointer;white-space:nowrap;
-    font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.06em;
-    display:flex;align-items:center;justify-content:center;gap:6px;
+    width:46px;height:34px;padding:0;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
     transform:skewX(-8deg);color:#dff2ff;
     background:rgba(6,14,34,.55);
     border:1.5px solid rgba(53,224,255,.55);
@@ -517,12 +516,32 @@
   /* portrait phones: title clears the music bar, hint gets a readable pill,
      the whole top stack stays compact so the car owns the middle */
   @media (max-width:899px) and (orientation:portrait){
-    #titleTop{padding-top:2px}
-    #gameTitle{font-size:23px}
+    /* portrait garage, simplified: the neon GARAGE sign already
+       carries the name, so the big title goes; the bottom stack
+       (name+track row, car strip, 2x2 buttons) compresses to
+       well under 28% of the screen so the car owns the frame.
+       body.land (forced landscape in a portrait viewport) is
+       excluded — landscape layout stays exactly as it was. */
+    body:not(.land) #titleTop{display:none}
+    body:not(.land) #menu{justify-content:flex-end;
+      padding:calc(10px + env(safe-area-inset-top,0px))
+      10px calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    body:not(.land) #selInfo{padding:4px 10px;gap:8px}
+    body:not(.land) #selName{font-size:15px;max-width:150px}
+    body:not(.land) .raceTrackBtn{font-size:10px;padding:3px 6px}
+    body:not(.land) #trackSel{gap:4px}
+    body:not(.land) #carCards{gap:6px;padding:5px 2px 6px}
+    body:not(.land) .carCard{flex-basis:112px;padding:6px 10px}
+    body:not(.land) .carCard .model{font-size:16px}
+    body:not(.land) #menuBtns{gap:6px;margin-top:0}
+    body:not(.land) #tuneBtn,body:not(.land) #mpBtn,
+    body:not(.land) #openBtn,body:not(.land) #startBtn{
+      flex:1 1 42%;min-width:0;font-size:13.5px;padding:7px 2px}
+    body:not(.land) #startBtn{font-size:14.5px}
+    body:not(.land) .carArrow{width:40px;height:64px;font-size:40px;top:42%}
     #musicBar{top:calc(8px + env(safe-area-inset-top,0px));right:8px;gap:4px}
     body[data-mode="tune"] #musicBar{top:auto;bottom:calc(min(58dvh,600px) + 10px);right:8px}
     .musicBtn{min-height:32px;padding:5px 8px;font-size:11.5px}
-    
     #landBtn{font-size:12.5px;padding:6px 12px}
   }
   /* landscape phones: panel fits the short height, foot buttons 2x2,
@@ -830,8 +849,13 @@
   #bootStartBtn{position:relative;width:104px;height:104px;
     padding:0;border:none;border-radius:50%;cursor:pointer;
     background:transparent;-webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
     box-shadow:0 0 34px rgba(255,110,20,.5),0 10px 26px rgba(0,0,0,.55);
     transition:transform .12s ease}
+  /* generous invisible hit area around the rotor ring */
+  #bootStartBtn::before{content:"";position:absolute;inset:-30px;
+    border-radius:50%}
+  #bootStartBtn *{pointer-events:none}
   body.land #bootStartBtn{width:92px;height:92px}
   #bootStartBtn:active{transform:scale(.93)}
   #bootStartBtn img{position:absolute;pointer-events:none;
@@ -1105,11 +1129,10 @@
   </div>
   <button id="landFab" type="button" aria-label="切换横屏竖屏"
     title="切换横屏/竖屏">
-    <svg width="24" height="15" viewBox="0 0 26 16" fill="none"
+    <svg width="26" height="16" viewBox="0 0 26 16" fill="none"
       aria-hidden="true"><rect x="1.2" y="1.2" width="23.6" height="13.6"
       rx="3" stroke="#35e0ff" stroke-width="1.8"/>
       <circle cx="21.6" cy="8" r="1.3" fill="#35e0ff"/></svg>
-    <span id="landFabText">横屏试试呢</span>
   </button>
 
   <div id="openHud">
@@ -1170,13 +1193,11 @@ function stagePoint(e){
   return{x:window.innerHeight-e.clientY,y:e.clientX};
 }
 function updateLandUI(){
-  /* hint invites the other orientation: portrait -> try landscape,
-     landscape (forced or real) -> try portrait */
+  /* start-screen hint invites the other orientation; the in-game
+     toggle is icon-only, no text */
   var hint=landActive()?"竖屏试试呢":"横屏试试呢";
   var boot=$("bootLandText");
   if(boot)boot.textContent=hint;
-  var fab=$("landFabText");
-  if(fab)fab.textContent=hint;
 }
 var lastOrientation=null;
 function syncLand(){
@@ -1314,17 +1335,17 @@ var pixelRatioCap=pixelCapFor(effW(),effH());
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,pixelRatioCap));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.0;
+renderer.toneMappingExposure=1.18; /* overall lift: night mood kept, road/cars readable */
 var MAX_ANISO=Math.min(16,renderer.capabilities.getMaxAnisotropy());
 $("scene").appendChild(renderer.domElement);
 
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x070a12);
-scene.fog=new THREE.FogExp2(0x0b1018,0.0028);
+scene.fog=new THREE.FogExp2(0x101826,0.0028);
 var camera=new THREE.PerspectiveCamera(62,1,0.1,950);
 
-scene.add(new THREE.HemisphereLight(0x7d94b8,0x1a1c20,0.82));
-var moonLight=new THREE.DirectionalLight(0xc4d4ea,1.45);
+scene.add(new THREE.HemisphereLight(0x8fa8cc,0x262b33,1.15));
+var moonLight=new THREE.DirectionalLight(0xc4d4ea,1.75);
 moonLight.position.set(-40,80,-60);scene.add(moonLight);
 scene.add(moonLight.target);
 /* real shadows on 高清/超清 (off on 流畅): one tight ortho box
@@ -1350,7 +1371,7 @@ function markShadowReceivers(group){
 }
 var rimLight=new THREE.DirectionalLight(0xffb37a,0.22);
 rimLight.position.set(50,26,70);scene.add(rimLight);
-var sideFill=new THREE.DirectionalLight(0xa8bfd8,0.62);
+var sideFill=new THREE.DirectionalLight(0xa8bfd8,0.85);
 sideFill.position.set(70,34,10);scene.add(sideFill);
 var headGlow=new THREE.PointLight(0xcfe6ff,50,56,1.7);scene.add(headGlow);
 var underLight=new THREE.PointLight(0x1a6bff,0,5,2.4);scene.add(underLight);
@@ -2300,6 +2321,7 @@ function buildOneBuilding(mats,structMat,beaconMat,opts){
   return g;
 }
 function buildBuildings(){
+  if(buildings.length)return;
   var mats=makeBuildingMats();
   var structMat=vcStdMat(0.8,0.35,0);
   var beaconMat=new THREE.MeshBasicMaterial({color:0xff2a3c});
@@ -2329,6 +2351,7 @@ function buildBuildings(){
 
 var signs=[];
 function buildSigns(){
+  if(signs.length)return;
   var signMats=makeSignMats();
   var poleGeo=tintGeo(new THREE.CylinderGeometry(0.09,0.11,7.4,8),0x39415a);
   var baseGeo=tintGeo(new THREE.CylinderGeometry(0.34,0.42,0.5,10),0x39415a);
@@ -2436,6 +2459,7 @@ var lamps=[];
 var gantries=[];
 var trackProps=[],trackPropsBuilt={};
 function buildGantries(){
+  if(gantries.length)return;
   var postGeo=tintGeo(new THREE.BoxGeometry(0.42,7.8,0.42),0x4a5878);
   var chordGeo=tintGeo(new THREE.BoxGeometry(17.8,0.22,0.22),0x4a5878);
   var diagGeo=tintGeo(new THREE.BoxGeometry(0.12,1.55,0.12),0x4a5878);
@@ -2606,12 +2630,29 @@ function ensureTrackProps(id){
     /* cable-stayed bridge towers */
     [1250,1750].forEach(function(ts){
       var g=new THREE.Group();
+      var c0=centerAt(ts),yaw0=-c0.th,y0=roadY(ts);
       [-9.3,9.3].forEach(function(x){
         bx(g,1.05,56,1.5,x,12,0,0xb8c4d4);
         bx(g,1.5,2.2,2.1,x,-14.5,0,0x39415a);
-        for(var dz=-200;dz<=200;dz+=40){
+        /* Stay cables anchor on the deck edge (lat 8.55, outside
+           the barrier) at their own s along the curve. The bridge
+           bends, so a straight local-z fan landed the far anchors
+           in the middle of the road surface; convert each anchor's
+           world position back into tower-local space instead.
+           Span capped at 140 m so the straight cable never drifts
+           over the driving surface on the inside of the bend. */
+        for(var dz=-140;dz<=140;dz+=20){
           if(!dz)continue;
-          cable(g,x,38,0,x>0?8.5:-8.5,0.9,dz,0xd7e5f2);
+          var s2=ts+dz,c2=centerAt(s2),yaw2=-c2.th;
+          var lat=x>0?8.55:-8.55;
+          var wx=c2.x+lat*Math.cos(yaw2)-c0.x;
+          var wz=c2.z-lat*Math.sin(yaw2)-c0.z;
+          var lx=wx*Math.cos(yaw0)-wz*Math.sin(yaw0);
+          var lz=wx*Math.sin(yaw0)+wz*Math.cos(yaw0);
+          var ay=roadY(s2)-y0;
+          var topY=24+Math.abs(dz)/140*14;
+          cable(g,x,topY,0,lx,ay+0.95,lz,0xd7e5f2);
+          bx(g,0.5,0.55,0.9,lx,ay+0.5,lz,0x8fa2ba,0,yaw2-yaw0);
         }
         var beacon=new THREE.Mesh(
           tintGeo(new THREE.SphereGeometry(0.32,8,6),0xff2a3c),basic);
@@ -3243,43 +3284,43 @@ var CARS={
     L:4.71,W:1.94,halfWB:1.39,wheelR:0.34,
     vmax:89.5,accel:15.5,steer:1.0,nitroPow:1.0,
     stats:{pwr:96,hnd:82,top:97,grp:88},
-    headY:0.68,tailY:0.76,exhaustXs:[-0.58,-0.4,0.4,0.58],exhaustY:0.30},
+    headY:0.68,headX:0.62,tailY:0.76,exhaustXs:[-0.58,-0.4,0.4,0.58],exhaustY:0.30},
   r34:{brand:"NISSAN",code:"R34",model:"GT-R R34",full:"NISSAN SKYLINE GT-R R34",
     specText:"RB26TT · ATTESA 四驱",color:0xeef1f6,plate:"34-34",stockRim:"black",
     L:4.60,W:1.84,halfWB:1.26,wheelR:0.325,
     vmax:88.8,accel:15.0,steer:1.05,nitroPow:1.08,
     stats:{pwr:90,hnd:88,top:92,grp:91},
-    headY:0.62,tailY:0.72,exhaustXs:[0.52],exhaustY:0.3},
+    headY:0.62,headX:0.58,tailY:0.72,exhaustXs:[0.52],exhaustY:0.3},
   rx7:{brand:"MAZDA",code:"FD3S",model:"RX-7",full:"MAZDA RX-7",
     specText:"13B 转子涡轮 · 后驱",color:0xeef1f6,plate:"13-13",stockRim:"black",
     L:4.28,W:1.78,halfWB:1.22,wheelR:0.31,wheelTuck:0.012,
     vmax:87.5,accel:14.2,steer:1.22,nitroPow:1.18,
     stats:{pwr:84,hnd:97,top:90,grp:86},
-    headY:0.48,tailY:0.68,exhaustXs:[-0.52,0.52],exhaustY:0.28},
+    headY:0.48,headX:0.54,tailY:0.68,exhaustXs:[-0.52,0.52],exhaustY:0.28},
   supra:{brand:"TOYOTA",code:"GR A90",model:"SUPRA",full:"TOYOTA GR SUPRA",
     specText:"3.0 直六涡轮 · 后驱",color:0xeef1f6,plate:"90-90",stockRim:"black",
     L:4.38,W:1.90,halfWB:1.24,wheelR:0.333,
     vmax:88.5,accel:14.8,steer:1.12,nitroPow:1.1,
     stats:{pwr:89,hnd:92,top:93,grp:90},
-    headY:0.62,tailY:0.80,exhaustXs:[-0.56,0.56],exhaustY:0.28},
+    headY:0.62,headX:0.60,tailY:0.80,exhaustXs:[-0.56,0.56],exhaustY:0.28},
   p911:{brand:"PORSCHE",code:"992 TURBO S",model:"911 TURBO S",full:"PORSCHE 911 TURBO S",
     specText:"3.8 双涡轮 · 四驱 650ps",color:0xeef1f6,plate:"91-11",stockRim:"black",
     L:4.54,W:1.92,halfWB:1.23,wheelR:0.34,
     vmax:90.5,accel:15.9,steer:1.08,nitroPow:0.95,
     stats:{pwr:97,hnd:89,top:96,grp:94},
-    headY:0.72,tailY:0.80,exhaustXs:[-0.62,0.62],exhaustY:0.30},
+    headY:0.72,headX:0.63,tailY:0.80,exhaustXs:[-0.62,0.62],exhaustY:0.30},
   nsx:{brand:"HONDA",code:"NA1",model:"NSX",full:"HONDA NSX",
     specText:"3.0 V6 · 中置后驱",color:0xeef1f6,plate:"77-77",stockRim:"black",
     L:4.43,W:1.86,halfWB:1.27,wheelR:0.31,
     vmax:88.0,accel:14.6,steer:1.18,nitroPow:1.05,
     stats:{pwr:90,hnd:94,top:92,grp:92},
-    headY:0.58,tailY:0.74,exhaustXs:[-0.55,0.55],exhaustY:0.28},
+    headY:0.58,headX:0.56,tailY:0.74,exhaustXs:[-0.55,0.55],exhaustY:0.28},
   huracan:{brand:"LAMBORGHINI",code:"PERFORMANTE",model:"HURACÁN",full:"LAMBORGHINI HURACÁN PERFORMANTE",
     specText:"5.2 V10 自吸 · 四驱 640ps",color:0xeef1f6,plate:"63-63",stockRim:"black",
     L:4.52,W:1.95,halfWB:1.33,wheelR:0.34,
     vmax:92.0,accel:16.2,steer:0.95,nitroPow:1.0,
     stats:{pwr:99,hnd:85,top:99,grp:89},
-    headY:0.55,tailY:0.72,exhaustXs:[-0.35,0.35],exhaustY:0.38}
+    headY:0.55,headX:0.60,tailY:0.72,exhaustXs:[-0.35,0.35],exhaustY:0.38}
 };
 
 /* ================= lofted bodywork =================
@@ -3444,6 +3485,7 @@ function crownedPatch(w,len,crown,mat,droop){
    shadow, under-glow and nitro flames. No procedural bodywork and
    no added car parts — lamps, exhaust, plates, mirrors and brakes
    are exactly what the original GLB ships with. */
+var headBeamGeo=null;
 function buildRealCar(kind){
   var spec=CARS[kind];spec.id=kind;
   var L=spec.L,W=spec.W,frontZ=-L/2,rearZ=L/2;
@@ -3459,17 +3501,70 @@ function buildRealCar(kind){
   tailStreak.scale.set(2.9,0.5,1);
   tailStreak.position.set(0,spec.tailY,rearZ+0.26);body.add(tailStreak);
   car.userData.tailStreak=tailStreak;
-  var headGlows=[];
-  var beamMat=new THREE.MeshBasicMaterial({color:0xbfe0ff,transparent:true,opacity:0.023,
-    blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
-  [-0.56,0.56].forEach(function(x){
-    var hg=glowSprite(0xcfe6ff,0.85,0.66);
-    hg.position.set(x,spec.headY,frontZ-0.14);car.add(hg);headGlows.push(hg);
-    var beam=new THREE.Mesh(new THREE.ConeGeometry(0.98,11.5,12,1,true),beamMat);
-    beam.rotation.x=Math.PI/2-0.045;
-    beam.position.set(x,0.6,frontZ-5.5);car.add(beam);
+  /* Headlight beams redesigned to hug each car's real lamps:
+     a soft volumetric cone per lamp (shader-faded along its
+     length and at the silhouette, flattened like a real beam
+     pattern, slight downward dip + outward splay) plus an
+     elongated gradient pool on the ground ahead of each lamp.
+     No solid wedge. Origins start at the spec lamp position
+     and are re-anchored to the model's actual head-lamp
+     geometry in alignHeadBeams() once the GLB attaches, so
+     garage and race both sit exactly on the shipped lamps
+     and follow the car's heading. */
+  var headGlows=[],headFx=[],headBeamMats=[],headPoolMats=[];
+  function beamMaterial(intensity){
+    var m=new THREE.ShaderMaterial({
+      uniforms:{uColor:{value:new THREE.Color(0xcfe6ff)},
+        uIntensity:{value:intensity}},
+      vertexShader:"varying vec2 vUv;varying vec3 vN;varying vec3 vV;"+
+        "void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.0);"+
+        "vN=normalMatrix*normal;vV=-mv.xyz;"+
+        "gl_Position=projectionMatrix*mv;}",
+      fragmentShader:"uniform vec3 uColor;uniform float uIntensity;"+
+        "varying vec2 vUv;varying vec3 vN;varying vec3 vV;"+
+        "void main(){float axial=pow(max(1.0-vUv.y,0.0),1.7);"+
+        "float head=smoothstep(0.0,0.07,vUv.y);"+
+        "float rim=abs(dot(normalize(vN),normalize(vV)));"+
+        "float a=uIntensity*axial*head*pow(rim,1.35);"+
+        "gl_FragColor=vec4(uColor,a);}",
+      transparent:true,blending:THREE.AdditiveBlending,
+      depthWrite:false,side:THREE.DoubleSide});
+    headBeamMats.push(m);return m;
+  }
+  if(!headBeamGeo){
+    headBeamGeo=new THREE.CylinderGeometry(0.78,0.075,8.6,24,1,true);
+    headBeamGeo.rotateX(-Math.PI/2); /* small end at origin, opens -Z */
+    headBeamGeo.translate(0,0,-4.35);
+  }
+  var beamOuterMat=beamMaterial(0.30),beamCoreMat=beamMaterial(0.42);
+  [-1,1].forEach(function(side){
+    var x=side*(spec.headX||0.56);
+    var hg=glowSprite(0xcfe6ff,0.62,0.55);
+    hg.position.set(x,spec.headY,frontZ-0.05);car.add(hg);headGlows.push(hg);
+    var beam=new THREE.Mesh(headBeamGeo,beamOuterMat);
+    beam.scale.set(1,0.6,1);
+    beam.rotation.set(-0.028,-side*0.03,0);
+    beam.position.set(x,spec.headY,frontZ+0.02);
+    beam.renderOrder=4;car.add(beam);
+    var core=new THREE.Mesh(headBeamGeo,beamCoreMat);
+    core.scale.set(0.52,0.34,0.72);
+    core.rotation.copy(beam.rotation);
+    core.position.copy(beam.position);
+    core.renderOrder=4;car.add(core);
+    var poolMat=new THREE.MeshBasicMaterial({map:glowPoolTex,
+      color:0x9fc4ff,transparent:true,opacity:0.15,
+      blending:THREE.AdditiveBlending,depthWrite:false});
+    headPoolMats.push(poolMat);
+    var pool=new THREE.Mesh(new THREE.PlaneGeometry(1.8,7.2),poolMat);
+    pool.rotation.x=-Math.PI/2;
+    pool.position.set(x*1.12,0.024,frontZ-3.2);
+    pool.renderOrder=2;car.add(pool);
+    headFx.push({side:side,glow:hg,beam:beam,core:core,pool:pool});
   });
   car.userData.headGlows=headGlows;
+  car.userData.headFx=headFx;
+  car.userData.headBeamMats=headBeamMats;
+  car.userData.headPoolMats=headPoolMats;
   var shadow=new THREE.Mesh(new THREE.PlaneGeometry(W+0.85,L+0.85),
     new THREE.MeshBasicMaterial({map:softGlowTex,color:0x000000,transparent:true,opacity:0.62,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=0.018;car.add(shadow);
@@ -3533,15 +3628,70 @@ function buildRealCar(kind){
   wetTail.rotation.x=-Math.PI/2;wetTail.position.set(0,0.026,rearZ+1.55);
   wetTail.renderOrder=2;car.add(wetTail);
   car.userData.wetTailMat=wetTail.material;
-  var wetHead=new THREE.Mesh(new THREE.PlaneGeometry(W*1.0,4.8),
-    new THREE.MeshBasicMaterial({map:glowPoolTex,color:0xa8ccff,transparent:true,
-      opacity:0.2,blending:THREE.AdditiveBlending,depthWrite:false}));
-  wetHead.rotation.x=-Math.PI/2;wetHead.position.set(0,0.024,frontZ-2.2);
-  wetHead.renderOrder=2;car.add(wetHead);
+  /* (headlight ground pools are per-lamp, built with the beams) */
   /* fold the shell's static effect meshes by material */
   mergeChildren(body);
-  mergeChildren(car,[body,shadow,under].concat(flames));
+  var headMeshes=[];
+  headFx.forEach(function(f){headMeshes.push(f.beam,f.core,f.pool);});
+  mergeChildren(car,[body,shadow,under].concat(flames,headMeshes));
   return car;
+}
+/* Re-anchor the headlight beams/glows/pools onto the model's
+   own head-lamp geometry: sample the shipped head-lamp
+   material's vertices in car space, take each side's centroid
+   and front-most point, and move that side's beam origin
+   there (clamped to sane lamp bounds). Falls back to the
+   spec lamp position when a model exposes no head-lamp
+   material. Called once per attach (raw and processed). */
+function alignHeadBeams(car){
+  var fx=car.userData.headFx,spec=car.userData.spec;
+  if(!fx||!car.userData.realModel)return;
+  var mats=car.userData.realMats||{};
+  var headMats=[];
+  (mats.lamp||[]).forEach(function(m){
+    if(m.userData.lampKind!=="tail")headMats.push(m);});
+  (mats.head||[]).forEach(function(m){headMats.push(m);});
+  if(!headMats.length)return;
+  car.updateMatrixWorld(true);
+  var sides={};
+  [-1,1].forEach(function(s){
+    sides[s]={n:0,x:0,y:0,minZ:1e9};});
+  var v=new THREE.Vector3();
+  car.userData.realModel.traverse(function(o){
+    if(!o.isMesh)return;
+    var ms=Array.isArray(o.material)?o.material:[o.material];
+    if(!ms.some(function(m){return headMats.indexOf(m)>=0;}))return;
+    var pos=o.geometry&&o.geometry.attributes&&
+      o.geometry.attributes.position;
+    if(!pos)return;
+    var stride=Math.max(1,Math.floor(pos.count/3000));
+    for(var i=0;i<pos.count;i+=stride){
+      v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+      car.worldToLocal(v);
+      if(v.z>-spec.L*0.30||v.y<0.2||v.y>1.1||Math.abs(v.x)<0.18)continue;
+      var a=sides[v.x<0?-1:1];
+      a.n++;a.x+=v.x;a.y+=v.y;
+      if(v.z<a.minZ)a.minZ=v.z;
+    }
+  });
+  var frontZ=-spec.L/2,anchors={};
+  fx.forEach(function(f){
+    var a=sides[f.side];
+    if(a.n<12)return;
+    var x=a.x/a.n,y=a.y/a.n;
+    var maxX=spec.W/2-0.06;
+    x=Math.max(-maxX,Math.min(maxX,x));
+    if(Math.abs(x)<0.34)x=f.side*0.34;
+    y=Math.max(0.32,Math.min(0.95,y));
+    var z=Math.max(frontZ-0.06,Math.min(frontZ+0.5,a.minZ+0.03));
+    f.glow.position.set(x,y,z-0.05);
+    f.beam.position.set(x,y,z+0.02);
+    f.core.position.copy(f.beam.position);
+    f.pool.position.x=x*1.12;
+    anchors[f.side<0?"L":"R"]={x:+x.toFixed(3),y:+y.toFixed(3),
+      z:+z.toFixed(3),n:a.n};
+  });
+  car.userData.headAnchors=anchors;
 }
 /* Drive one car's nitro flames. intensity 0 = off, ~0.6-1.2 =
    spraying (callers scale it with revs). Cones stretch/flicker,
@@ -3798,10 +3948,10 @@ function buildTrafficCar(kind,color){
   if(!isTruck&&!isVan)
     car.add(box(1.34,0.6,isSuv?2.0:1.8,MAT.black,0,isSuv?1.24:1.08,isSuv?-0.2:0.05));
   car.add(box(W-0.18,0.26,L-0.42,MAT.black,0,0.24,0));
-  var tgl=glowSprite(0xff2838,1.15,0.36);
+  var tgl=glowSprite(0xff2838,1.6,0.55);
   tgl.position.set(0,isTruck?0.66:0.74,L/2+0.22);car.add(tgl);
   [-0.55,0.55].forEach(function(x){
-    var hg=glowSprite(0xcfe6ff,0.5,0.45);
+    var hg=glowSprite(0xcfe6ff,0.85,0.6);
     hg.position.set(x,isTruck?0.88:0.72,-L/2-0.12);car.add(hg);
   });
   var wheelR=isTruck?0.46:(isSuv?0.39:0.34),wheels=[];
@@ -3835,14 +3985,17 @@ function buildTrafficCar(kind,color){
    each template finishes loading, then swap in place. */
 var NPC_MODELS={
   camry:  {url:"assets/npc_camry_raw_v1.glb",len:4.85,rotY:-Math.PI/2,
-           paint:"BODY_PAINT",tire:"tyre"},
-  accord: {url:"assets/npc_accord_2013_raw_v1.glb",len:4.85,rotY:0},
+           paint:"BODY_PAINT",tire:"tyre",bytes:2205652},
+  accord: {url:"assets/npc_accord_2013_raw_v1.glb",len:4.85,rotY:0,
+           bytes:6541156},
   golf7:  {url:"assets/npc_golf7_raw_v1.glb",len:4.26,rotY:Math.PI,
-           paint:"Color_B06",tire:"tires"},
+           paint:"Color_B06",tire:"tires",bytes:3883244},
   sylphy: {url:"assets/npc_sylphy_epower_raw_v1.glb",len:4.65,rotY:Math.PI,
-           paint:"orange14",tire:"tire"},
-  tesla:  {url:"assets/npc_tesla_model3_raw_v1.glb",len:4.69,rotY:Math.PI},
-  bmw:    {url:"assets/npc_bmw_e90_raw_v1.glb",len:4.53,rotY:Math.PI}
+           paint:"orange14",tire:"tire",bytes:4471108},
+  tesla:  {url:"assets/npc_tesla_model3_raw_v1.glb",len:4.69,rotY:Math.PI,
+           bytes:83340},
+  bmw:    {url:"assets/npc_bmw_e90_raw_v1.glb",len:4.53,rotY:Math.PI,
+           bytes:1641128}
 };
 var npcTemplates={},npcLoadQueue=null;
 function npcPrepare(id,sceneObj){
@@ -3878,9 +4031,9 @@ function npcPrepare(id,sceneObj){
       if(/light|lamp/.test(n)&&m.emissive){
         var red=/red|r_light|rear/.test(n);
         m.emissive.setHex(red?0xff1a2a:0xfff2d8);
-        m.emissiveIntensity=red?0.85:0.7;
+        m.emissiveIntensity=red?1.35:1.15;
       }
-      m.envMapIntensity=0.75;
+      m.envMapIntensity=1.05; /* NPC body rim/reflection so traffic reads at distance */
     });
   });
   /* bake scale/rotation into geometry so instances are identity
@@ -3901,13 +4054,14 @@ function npcInstance(id,color){
         o.material=o.material.clone();
         o.material.color.setHex(color);
         o.material.roughness=0.38;o.material.metalness=0.25;
+        o.material.envMapIntensity=1.1;
       }
     });
   }
   /* night lamp glow: one sprite each end */
-  var hl=glowSprite(0xeaf2ff,1.5,0.34);
+  var hl=glowSprite(0xeaf2ff,2.1,0.55);
   hl.position.set(0,0.66,-cfg.len/2-0.05);g.add(hl);
-  var tl=glowSprite(0xff2838,1.35,0.3);
+  var tl=glowSprite(0xff2838,1.9,0.52);
   tl.position.set(0,0.72,cfg.len/2+0.05);g.add(tl);
   var shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.5,cfg.len+0.7),
     new THREE.MeshBasicMaterial({map:softGlowTex,color:0x000000,
@@ -3938,12 +4092,19 @@ function npcSwapIn(id){
   if(typeof OPEN!=="undefined"&&OPEN.npcs)
     OPEN.npcs.forEach(function(n){swap(n,n.color);});
 }
-function startNpcLoads(){
+var npcLoadDoneCb=null,npcLoadTries={};
+function startNpcLoads(onDone){
+  if(onDone)npcLoadDoneCb=onDone;
   if(npcLoadQueue)return;
   npcLoadQueue=Object.keys(NPC_MODELS).filter(function(id){
     return !npcTemplates[id];});
   (function next(){
-    if(!npcLoadQueue.length){npcLoadQueue=null;return;}
+    if(!npcLoadQueue.length){
+      npcLoadQueue=null;
+      var cb=npcLoadDoneCb;npcLoadDoneCb=null;
+      if(cb)cb();
+      return;
+    }
     if(!THREE.GLTFLoader||!THREE.DRACOLoader){
       setTimeout(next,900);return;
     }
@@ -3955,13 +4116,29 @@ function startNpcLoads(){
       sharedGltfLoader.setDRACOLoader(dl);
     }
     var id=npcLoadQueue.shift();
+    if(typeof bootTaskState==="function")bootTaskState("npc:"+id,"loading");
     sharedGltfLoader.load(NPC_MODELS[id].url,function(gltf){
       try{
         npcTemplates[id]=npcPrepare(id,gltf.scene);
         npcSwapIn(id);
       }catch(e){}
-      setTimeout(next,250);
-    },undefined,function(){setTimeout(next,250);});
+      if(typeof bootTaskState==="function")
+        bootTaskState("npc:"+id,npcTemplates[id]?"done":"failed");
+      setTimeout(next,60);
+    },function(e){
+      if(e&&e.loaded&&typeof bootTaskProgress==="function")
+        bootTaskProgress("npc:"+id,e.loaded);
+    },function(){
+      npcLoadTries[id]=(npcLoadTries[id]||0)+1;
+      if(npcLoadTries[id]<=3&&typeof bootGate!=="undefined"&&bootGate.active){
+        if(typeof bootTaskState==="function")bootTaskState("npc:"+id,"retry");
+        npcLoadQueue.unshift(id);
+        setTimeout(next,1200*npcLoadTries[id]);
+      }else{
+        if(typeof bootTaskState==="function")bootTaskState("npc:"+id,"failed");
+        setTimeout(next,60);
+      }
+    });
   })();
 }
 
@@ -4377,6 +4554,10 @@ function applyTune(car,cfg){
   if(cfg.lights==="ice")headGlowColor=0x7ee9ff;
   else if(cfg.lights==="amber")headGlowColor=0xffc98a;
   car.userData.headGlows.forEach(function(g){g.material.color.setHex(headGlowColor);});
+  (car.userData.headBeamMats||[]).forEach(function(m){
+    m.uniforms.uColor.value.setHex(headGlowColor);});
+  (car.userData.headPoolMats||[]).forEach(function(m){
+    m.color.setHex(headGlowColor);});
   if(car.userData.tailGlow)
     car.userData.tailGlow.material.opacity=
       cfg.lights==="smoked"?0.1:0.3;
@@ -4452,12 +4633,15 @@ var REAL_MODELS={
      650,196 tris, no decimation, no splitting wheels or
      materials (wheels ship merged by material, so they cannot
      spin — reported, left as shipped). Colour multipliers
-     only, size normalisation, grounding, Draco + lossless
-     WebP; source textures above 1024px capped at 1024 (the
-     4096px livery/window/sticker maps alone were 29MB
-     lossless — geometry untouched). Front faces -Z.
-     New filename, no stale cache. */
-  gtr:{url:"assets/gtr_gt_v2_raw_v1.glb",hood:false,raw:true,frontNegZ:true,bytes:6745476},
+     only, size normalisation, grounding, Draco; source
+     textures above 1024px capped at 1024 (the 4096px
+     livery/window/sticker maps alone were 29MB lossless —
+     geometry untouched). Front faces -Z. Textures re-encoded
+     WebP-lossless -> JPEG/PNG (v2, same pixels/dimensions):
+     the lossless-WebP decode path left this car's textured
+     paint/spoiler/glass white on desktop browsers while the
+     untextured parts rendered fine. New filename, no cache. */
+  gtr:{url:"assets/gtr_gt_v2_raw_v2.glb",hood:false,raw:true,frontNegZ:true,bytes:5449996},
   /* Five replacement models (2026-12-17), all RAW imports
      under the same owner rule as the RX-7 / GT-R: complete
      original models, no decimation, no splitting wheels or
@@ -4595,47 +4779,60 @@ function retryRealModel(id){
   if(realLoadFailed[id]){realLoadFailed[id]=0;realLoadTries[id]=0;}
   loadRealModel(id);
 }
-/* ---- boot gate: every player car downloads + decodes before
-   the garage opens, so car switching is instant with no
-   placeholder models. Progress is real bytes (each GLB weighted
-   by its file size, REAL_MODELS.bytes) plus the current car name
-   and a per-car chip row. A car that exhausts its retries counts
-   as settled: the gate opens and that car keeps retrying in the
-   background. NPC cars and the Miami map never block entry —
-   their background loads start once the gate opens so they do
-   not steal bandwidth from the seven hero cars. ---- */
-var bootGate={active:true,finished:false,started:false,ready:false,
-  entered:false,state:{},frac:{},
-  lastProgressAt:performance.now(),watchdog:null,shownPct:-1};
+/* ---- boot gate: EVERYTHING loads before the garage opens —
+   seven player cars, six NPC cars, the Miami open map, all
+   three tracks' props + city dressing + traffic, synthesised
+   audio buffers, and a GPU prewarm (every texture uploaded via
+   initTexture + shader compile + one rendered frame) so no
+   texture arrives late and no car ever shows white mid-game.
+   Progress is real bytes (each GLB weighted by file size);
+   CPU/GPU phases carry fixed weights and report per step.
+   Downloads run one at a time so a phone connection is never
+   starved by parallel GLBs. A task that exhausts its retries
+   counts as settled (gate opens, background retry continues)
+   rather than locking the player out forever. ---- */
+var BOOT_BYTES={},BOOT_TASK_IDS=[];
 CAR_ORDER.forEach(function(id){
+  BOOT_BYTES[id]=(REAL_MODELS[id]&&REAL_MODELS[id].bytes)||1;
+  BOOT_TASK_IDS.push(id);
+});
+Object.keys(NPC_MODELS).forEach(function(id){
+  BOOT_BYTES["npc:"+id]=NPC_MODELS[id].bytes||1;
+  BOOT_TASK_IDS.push("npc:"+id);
+});
+BOOT_BYTES.miami=5295864+12532+13455;BOOT_TASK_IDS.push("miami");
+BOOT_BYTES.world=1600000;BOOT_TASK_IDS.push("world");
+BOOT_BYTES.gpu=1400000;BOOT_TASK_IDS.push("gpu");
+var bootGate={active:true,finished:false,started:false,ready:false,
+  entered:false,state:{},frac:{},phase:"cars",
+  lastProgressAt:performance.now(),watchdog:null,shownPct:-1};
+BOOT_TASK_IDS.forEach(function(id){
   bootGate.state[id]="waiting";bootGate.frac[id]=0;
 });
 function bootTotalBytes(){
-  var t=0;CAR_ORDER.forEach(function(id){
-    t+=(REAL_MODELS[id]&&REAL_MODELS[id].bytes)||1;});
+  var t=0;BOOT_TASK_IDS.forEach(function(id){t+=BOOT_BYTES[id];});
   return t;
 }
 /* loading display is just the bar + percentage, no car names */
 function bootRender(){
   if(bootGate.entered)return;
   var loaded=0,doneCount=0;
-  CAR_ORDER.forEach(function(id){
-    loaded+=bootGate.frac[id]*((REAL_MODELS[id]&&
-      REAL_MODELS[id].bytes)||1);
+  BOOT_TASK_IDS.forEach(function(id){
+    loaded+=bootGate.frac[id]*BOOT_BYTES[id];
     var st=bootGate.state[id];
     if(st==="done"||st==="failed")doneCount++;
   });
   var pct=Math.min(100,Math.floor(loaded/bootTotalBytes()*100));
-  if(doneCount===CAR_ORDER.length)pct=100;
+  if(doneCount===BOOT_TASK_IDS.length)pct=100;
   if(pct!==bootGate.shownPct){
     bootGate.shownPct=pct;
     $("bootBar").style.width=pct+"%";
     $("bootPct").textContent=pct+"%";
   }
 }
-function bootCarProgress(id,loadedBytes){
+function bootTaskProgress(id,loadedBytes){
   if(!bootGate.active||bootGate.state[id]==="done")return;
-  var size=(REAL_MODELS[id]&&REAL_MODELS[id].bytes)||0;
+  var size=BOOT_BYTES[id]||0;
   if(!size)return;
   /* download is most of the wait; hold the last slice for
      Draco decode + parse, which report no progress */
@@ -4646,22 +4843,168 @@ function bootCarProgress(id,loadedBytes){
     bootRender();
   }
 }
-function bootCarState(id,state){
+function bootCarProgress(id,loadedBytes){bootTaskProgress(id,loadedBytes);}
+function bootSettled(ids){
+  return ids.every(function(id){
+    return bootGate.state[id]==="done"||bootGate.state[id]==="failed";
+  });
+}
+function bootTaskState(id,state){
   if(!bootGate.active)return;
   bootGate.state[id]=state;
   bootGate.lastProgressAt=performance.now();
-  if(state==="done"||state==="failed"){
-    bootGate.frac[id]=1;
+  if(state==="done"||state==="failed")bootGate.frac[id]=1;
+  bootRender();
+  bootAdvance();
+}
+function bootCarState(id,state){
+  if(!bootGate.active)return;
+  if(state==="done"){
     /* prebuild the mesh now (clone + attach) while the loading
        screen is up, so the first switch to this car is free */
-    if(state==="done"){try{getCarMesh(id);}catch(e){}}
+    try{getCarMesh(id);}catch(e){}
   }
-  bootRender();
-  var settled=CAR_ORDER.every(function(cid){
-    return bootGate.state[cid]==="done"||
-      bootGate.state[cid]==="failed";
+  bootTaskState(id,state);
+}
+/* phase machine: cars -> NPC -> Miami -> world build -> GPU */
+function bootAdvance(){
+  if(!bootGate.active||bootGate.finished)return;
+  if(bootGate.phase==="cars"&&bootSettled(CAR_ORDER)){
+    bootGate.phase="npc";
+    startNpcLoads(function(){bootAdvance();});
+  }else if(bootGate.phase==="npc"&&
+      bootSettled(Object.keys(NPC_MODELS).map(function(id){
+        return "npc:"+id;}))){
+    bootGate.phase="miami";
+    bootTaskState("miami","loading");
+    OPEN.onLoadDone=function(ok){
+      bootTaskState("miami",ok?"done":"failed");
+    };
+    buildOpenCity();
+    /* buildOpenCity may have settled synchronously if already built */
+    if(OPEN.loadSettled&&bootGate.phase==="miami")
+      bootTaskState("miami",OPEN.loadOk?"done":"failed");
+  }else if(bootGate.phase==="miami"&&bootSettled(["miami"])){
+    bootGate.phase="world";
+    bootBuildWorld();
+  }
+}
+function bootBuildWorld(){
+  /* three tracks + city dressing + traffic + audio, chunked so
+     the progress bar paints between steps */
+  var steps=[
+    function(){buildBuildings();},
+    function(){buildSigns();},
+    function(){buildGantries();},
+    function(){ensureTrackProps("shuto");},
+    function(){ensureTrackProps("bay");},
+    function(){ensureTrackProps("tunnel");},
+    function(){ensureTraffic();},
+    function(){if(typeof addGarageDisplayCars==="function")
+      addGarageDisplayCars();},
+    function(){try{initAudio();}catch(e){}/* synth buffers/voices
+      prebuilt; context resumes on the PLAY tap */}
+  ];
+  var i=0;
+  bootGate.state.world="loading";
+  (function next(){
+    if(i>=steps.length){
+      bootGate.state.world="done";bootGate.frac.world=1;
+      bootGate.lastProgressAt=performance.now();bootRender();
+      bootGate.phase="gpu";
+      bootGpuPrewarm();
+      return;
+    }
+    try{steps[i]();}catch(e){}
+    i++;
+    bootGate.frac.world=i/steps.length;
+    bootGate.lastProgressAt=performance.now();bootRender();
+    setTimeout(next,0);
+  })();
+}
+function bootGpuPrewarm(){
+  /* upload every texture to the GPU and compile every shader
+     before the garage opens: player cars first (compile with
+     the car in scene), then NPC/Miami/track/world textures,
+     then one real rendered frame */
+  bootGate.state.gpu="loading";
+  var texSeen={},textures=[];
+  function collect(root){
+    if(!root||!root.traverse)return;
+    root.traverse(function(o){
+      if(!o.material)return;
+      (Array.isArray(o.material)?o.material:[o.material]).forEach(
+        function(m){
+          ["map","emissiveMap","normalMap","roughnessMap",
+           "metalnessMap","aoMap","alphaMap","lightMap"].forEach(
+            function(k){
+              var t=m[k];
+              if(t&&!texSeen[t.uuid]){texSeen[t.uuid]=1;textures.push(t);}
+            });
+        });
+    });
+  }
+  var jobs=[];
+  CAR_ORDER.forEach(function(id){
+    jobs.push(function(){prewarmCarMaterials(id);});
   });
-  if(settled)finishBootGate();
+  jobs.push(function(){
+    Object.keys(npcTemplates).forEach(function(id){
+      collect(npcTemplates[id]);});
+    if(typeof OPEN!=="undefined")collect(OPEN.group);
+    trackProps.forEach(collect);
+    buildings.forEach(collect);streetBuildings.forEach(collect);
+    signs.forEach(collect);gantries.forEach(collect);lamps.forEach(collect);
+    traffic.forEach(function(t){collect(t.mesh);});
+    if(typeof garageGroup!=="undefined")collect(garageGroup);
+    collect(scene);
+  });
+  var i=0,texI=0;
+  (function next(){
+    if(i<jobs.length){
+      try{jobs[i]();}catch(e){}
+      i++;
+      bootGate.frac.gpu=0.55*i/jobs.length;
+      bootGate.lastProgressAt=performance.now();bootRender();
+      setTimeout(next,0);
+      return;
+    }
+    if(texI<textures.length){
+      var end=Math.min(textures.length,texI+24);
+      for(;texI<end;texI++){
+        try{
+          if(renderer.initTexture)renderer.initTexture(textures[texI]);
+        }catch(e){}
+      }
+      bootGate.frac.gpu=0.55+0.4*texI/Math.max(1,textures.length);
+      bootGate.lastProgressAt=performance.now();bootRender();
+      setTimeout(next,0);
+      return;
+    }
+    try{
+      /* render the Miami map itself for one frame (group shown,
+         culling off) so its building textures are uploaded and
+         bound before open mode can ever display white models */
+      var miamiGroup=(typeof OPEN!=="undefined")?OPEN.group:null;
+      var miamiCulled=[];
+      if(miamiGroup){
+        miamiGroup.visible=true;
+        miamiGroup.traverse(function(o){
+          if(o.isMesh&&o.frustumCulled){
+            o.frustumCulled=false;miamiCulled.push(o);}
+        });
+      }
+      renderer.compile(scene,camera);
+      renderer.render(scene,camera);
+      if(miamiGroup){
+        miamiGroup.visible=false;
+        miamiCulled.forEach(function(o){o.frustumCulled=true;});
+      }
+    }catch(e){}
+    bootGate.state.gpu="done";bootGate.frac.gpu=1;
+    bootGate.lastProgressAt=performance.now();bootRender();
+    finishBootGate();
+  })();
 }
 function finishBootGate(){
   if(bootGate.finished)return;
@@ -4670,12 +5013,14 @@ function finishBootGate(){
   bootRender(); /* final 100% frame */
   assignCars(false); /* hero/rival with their real models */
   if(typeof addGarageDisplayCars==="function")addGarageDisplayCars();
-  /* cars that never made it keep retrying quietly in the back */
+  /* anything that never made it keeps retrying quietly */
   CAR_ORDER.forEach(function(id){
     if(!realTemplates[id])scheduleBootRetry(id,0);
   });
-  startBackgroundWorld();
-  prewarmAllCarsIdle();
+  if(Object.keys(NPC_MODELS).some(function(id){
+      return !npcTemplates[id];}))
+    setTimeout(function(){startNpcLoads();},3000);
+  backgroundWorldStarted=true; /* all built during preload */
   /* start screen may still be up: glow the button and wait for
      the tap; if the player already tapped, go straight in */
   var btn=$("bootStartBtn");
@@ -4795,8 +5140,13 @@ var bootRotorBoost=null,bootRevved=false;
 })();
 function bootPlayTap(){
   if(bootGate.started)return;
-  if(bootRotorBoost)bootRotorBoost();else bootStart();
+  /* rev visual + sound, but enter immediately: never gate the
+     tap on the spark animation frame (a busy main thread during
+     preload made regular clicks feel unresponsive) */
+  if(bootRotorBoost)bootRotorBoost();
+  bootStart();
 }
+$("bootStartBtn").addEventListener("pointerdown",bootPlayTap);
 $("bootStartBtn").addEventListener("click",bootPlayTap);
 window.addEventListener("keydown",function(e){
   if(bootGate.active&&!bootGate.started&&
@@ -4811,12 +5161,13 @@ function scheduleBootRetry(id,round){
   },round===0?4000:25000);
 }
 /* stall watchdog: a download that hangs without erroring must
-   not lock the player out forever — after 60s with no byte
-   progress, open the gate and let background retries finish */
+   not lock the player out forever — after 90s with no progress
+   of any kind (bytes, phase steps, GPU batches), open the gate
+   and let background retries finish */
 bootGate.watchdog=setInterval(function(){
   if(!bootGate.active){clearInterval(bootGate.watchdog);return;}
-  if(performance.now()-bootGate.lastProgressAt>60000){
-    CAR_ORDER.forEach(function(id){
+  if(performance.now()-bootGate.lastProgressAt>90000){
+    BOOT_TASK_IDS.forEach(function(id){
       if(bootGate.state[id]!=="done"){
         bootGate.state[id]="failed";bootGate.frac[id]=1;
       }
@@ -4935,7 +5286,19 @@ function attachRawModel(car,id){
       mats.glass.push(c);
     }
     if(bucket)tame(c,bucket);
-    else{c.envMap=ENV_TEX;c.envMapIntensity=0.9;}
+    else{c.envMap=ENV_TEX;c.envMapIntensity=0.55;}
+    /* shipped clearcoat 1.0 / roughness 0.04 + full env reflection
+       washed textured raw materials (GT-R livery, spoiler, glass)
+       to white on desktop GPUs; cap the lacquer layer so the
+       shipped texture always reads, gloss comes from the lights */
+    if(bucket!=="lamp"){
+      if("clearcoat" in c&&c.clearcoat>0.5){
+        c.clearcoat=0.5;
+        if(c.clearcoatRoughness<0.12)c.clearcoatRoughness=0.12;
+      }
+      if("specularIntensity" in c&&c.specularIntensity>0.45)
+        c.specularIntensity=0.45;
+    }
     [c.map,c.normalMap,c.roughnessMap,c.metalnessMap,c.emissiveMap]
       .forEach(function(t){if(t)t.anisotropy=MAX_ANISO;});
     matCache[key]=c;return c;
@@ -5040,6 +5403,7 @@ function attachRawModel(car,id){
   if(modelWheels.length)
     car.userData.baseWheelR=modelWheels[0].userData.radius*scale;
   car.userData.body.add(group);
+  alignHeadBeams(car);
   if(typeof tunes!=="undefined"&&tunes[id]){
     var tuneCfg=tunes[id];
     if(car.userData.isMpRemote&&typeof MP!=="undefined"&&MP.remoteTune&&
@@ -5342,6 +5706,7 @@ function attachRealModel(car,id){
   car.userData.realAero=aero;
   car.userData.modelWheels=modelWheels;
   car.userData.body.add(group);
+  alignHeadBeams(car);
   if(typeof tunes!=="undefined"&&tunes[id]){
     var tuneCfg=tunes[id];
     if(car.userData.isMpRemote&&typeof MP!=="undefined"&&MP.remoteTune&&
@@ -5369,15 +5734,19 @@ function syncRealModel(car,cfg){
     var rimHex=RIM_COLORS[cfg.rimColor]||0xd7dee9;
     mats.paint.forEach(function(m){
       m.color.setHex(cfg.color).multiplyScalar(m.userData.rawShade||1);
+      /* textured livery paint (GT-R dragon): keep the lacquer and
+         env reflection restrained so the shipped artwork is never
+         washed to white on desktop GPUs */
+      var texK=m.map?0.55:1;
       if(cfg.finish==="matte"){
-        m.roughness=0.55;m.metalness=0.02;m.envMapIntensity=0.4;
+        m.roughness=0.55;m.metalness=0.02;m.envMapIntensity=0.4*texK;
         if("clearcoat" in m){m.clearcoat=0.08;m.clearcoatRoughness=0.5;}
       }else if(cfg.finish==="metallic"){
-        m.roughness=0.3;m.metalness=0.05;m.envMapIntensity=0.75;
-        if("clearcoat" in m){m.clearcoat=0.92;m.clearcoatRoughness=0.07;}
+        m.roughness=0.3;m.metalness=0.05;m.envMapIntensity=0.75*texK;
+        if("clearcoat" in m){m.clearcoat=0.92*texK;m.clearcoatRoughness=0.07;}
       }else{ /* pearl */
-        m.roughness=0.34;m.metalness=0.02;m.envMapIntensity=0.7;
-        if("clearcoat" in m){m.clearcoat=0.88;m.clearcoatRoughness=0.1;}
+        m.roughness=0.34;m.metalness=0.02;m.envMapIntensity=0.7*texK;
+        if("clearcoat" in m){m.clearcoat=0.88*texK;m.clearcoatRoughness=0.1;}
       }
       if("specularIntensity" in m)m.specularIntensity=0.45;
       m.needsUpdate=true;
@@ -5438,7 +5807,7 @@ function syncRealModel(car,cfg){
       else if(cfg.tint==="mirror")m.color.setHex(0x9fc4e2);
       else if(cfg.tint==="dark")m.color.setHex(0x05080f);
       else m.color.setHex(m.userData.rawColor);
-      m.envMapIntensity=cfg.tint==="mirror"?1.3:0.9;
+      m.envMapIntensity=cfg.tint==="mirror"?1.3:0.55;
       if("specularIntensity" in m)m.specularIntensity=0.45;
       m.needsUpdate=true;
     });
@@ -6732,7 +7101,7 @@ function updateCamera(dt){
       camera.fov=lerp(camera.fov,fov2,dt*3.5);
       camera.updateProjectionMatrix();
     }
-    sideFill.intensity=0.62;
+    sideFill.intensity=0.85;
     sideFill.position.set(OPEN.x+40,OPEN.y+50,OPEN.z+20);
     return;
   }
@@ -6767,12 +7136,18 @@ function updateCamera(dt){
       var breathe=clamp(1-Math.abs(Math.atan2(
         Math.sin(S.menuOrbit),Math.cos(S.menuOrbit)))/0.6,0,1);
       a=Math.sin(S.menuT*0.16)*0.15*breathe+2.52+S.menuOrbit;
+      /* portrait: pull right back (garage-shell cap below) with a
+         wider FOV (see targetFov) so the whole car + turntable
+         fit with margin on both sides, orbit included;
+         landscape framing unchanged */
       radius=(landscape?(effH()<560?7.0:8.0)
-        :(effW()<680?9.3:8.0))*S.menuZoom*(swapCamK||1);
+        :(effW()<680?10.65:8.0))*S.menuZoom*(swapCamK||1);
       height=S.menuDragged?S.tuneHeight:
-        (landscape&&effH()<560?2.1:1.82+Math.sin(S.menuT*0.35)*0.14);
+        (landscape&&effH()<560?2.1:
+          (!landscape&&effW()<680?2.1
+            :1.82+Math.sin(S.menuT*0.35)*0.14));
       lookY=(landscape&&effH()<560)?-0.48:
-        (effW()<680?0.22:0.3);
+        (effW()<680?0.45:0.3);
       if(landscape&&effH()<560)lookSide=0.85;
     }
     /* stay inside the garage shell (back wall z=11.5): zooming
@@ -6791,7 +7166,7 @@ function updateCamera(dt){
     camLook.set(cx+Math.cos(a)*lookSide,
       DECK_Y+lookY+raiseK*0.38,-Math.sin(a)*lookSide+focusZ);
     camera.lookAt(camLook);
-    var targetFov=S.mode==="tune"?(landscape?50:46):(landscape?58:52);
+    var targetFov=S.mode==="tune"?(landscape?50:46):(landscape?58:62);
     if(Math.abs(camera.fov-targetFov)>0.1){
       camera.fov=lerp(camera.fov,targetFov,dt*3.5);camera.updateProjectionMatrix();
     }
@@ -6802,11 +7177,11 @@ function updateCamera(dt){
     underLight.position.set(cx,DECK_Y+0.22+raiseK*LIFT_RAISE,focusZ);
     /* preview fill follows the camera so paint, glass and black
        wheels stay readable from every inspection angle */
-    sideFill.intensity=0.66;
+    sideFill.intensity=0.9;
     sideFill.position.set(camPos.x+14,DECK_Y+30,camPos.z+8);
     return;
   }
-  sideFill.intensity=0.62;sideFill.position.set(70,34,10);
+  sideFill.intensity=0.85;sideFill.position.set(70,34,10);
   headGlow.intensity=38;
   var yaw=roadYaw(p.s);
   var fx=-Math.sin(yaw),fz=-Math.cos(yaw);
@@ -8374,35 +8749,13 @@ loadRealModel(S.choice);loadRealModel(S.rivalChoice);
 CAR_ORDER.filter(function(id){
   return id!==S.choice&&id!==S.rivalChoice;
 }).forEach(function(id){loadRealModel(id);});
-/* NPC cars, city dressing and traffic prebuild are background
-   work: they start after the gate opens so they never compete
-   with the seven hero-car downloads, and never block entry */
+/* NPC cars, Miami, track props, city dressing, traffic and GPU
+   prewarm all run inside the boot gate now (bootAdvance phases)
+   before the garage opens — nothing loads in the background
+   during play any more */
 var backgroundWorldStarted=false;
 function startBackgroundWorld(){
-  if(backgroundWorldStarted)return;
   backgroundWorldStarted=true;
-  setTimeout(buildBuildings,SOFTWARE_GL?3500:550);
-  setTimeout(startNpcLoads,SOFTWARE_GL?45000:12000);
-  setTimeout(buildSigns,SOFTWARE_GL?6000:1250);
-  setTimeout(function(){buildGantries();ensureTrackProps("shuto");},
-    SOFTWARE_GL?9000:2000);
-  /* prebuild traffic during idle menu time so starting a race
-     never freezes on model building (player cars are already
-     built by the boot gate) */
-  var queue=[];
-  traffic.forEach(function(t){
-    queue.push(function(){
-      if(!t.mesh){t.mesh=npcInstance(t.npc,t.color)||buildTrafficCar(t.kind,t.color);scene.add(t.mesh);
-        placeOnRoad(t.mesh,t.s,t.lat,0);}
-    });
-  });
-  function step(){
-    if(!queue.length)return;
-    if(S.mode==="race"||S.mode==="count"){setTimeout(step,1200);return;}
-    try{queue.shift()();}catch(e){}
-    setTimeout(step,SOFTWARE_GL?3000:900);
-  }
-  setTimeout(step,SOFTWARE_GL?20000:7000);
 }
 var lastT=performance.now(),acc=0,STEP=1/120,brakeGlowOn=false;
 /* brake lights: tail emissive + glow sprite jump while the player
@@ -8778,10 +9131,19 @@ function prewarmCarMaterials(id){
         });
       });
     });
+    /* compile + actually render one frame with this car drawn
+       (frustum culling off) so every texture is uploaded to the
+       GPU and bound once before the garage opens — a car must
+       never first appear with textures still in flight */
+    var culled=[];
+    mesh.traverse(function(o){
+      if(o.isMesh&&o.frustumCulled){o.frustumCulled=false;culled.push(o);}
+    });
     if(!mesh.parent){
       var py=mesh.position.y;
       mesh.position.y=-80;scene.add(mesh);
       renderer.compile(scene,camera);
+      renderer.render(scene,camera);
       scene.remove(mesh);mesh.position.y=py;
     }else{
       var hidden=[],n=mesh;
@@ -8790,8 +9152,10 @@ function prewarmCarMaterials(id){
         n=n.parent;
       }
       renderer.compile(scene,camera);
+      renderer.render(scene,camera);
       hidden.forEach(function(o){o.visible=false;});
     }
+    culled.forEach(function(o){o.frustumCulled=true;});
     if(mesh.userData.realModel)swapWarmed[id]=1;
   }catch(e){/* prewarm is best-effort; never block a switch */}
 }
@@ -9823,8 +10187,28 @@ function openNpcFuture(n,dist,out){
   out.z=seg.a[1]+(seg.b[1]-seg.a[1])*f-out.dx*2.7;
 }
 function buildOpenCity(){
-  if(OPEN.built)return;
+  if(OPEN.built){
+    if(OPEN.loadSettled&&OPEN.onLoadDone){
+      var cb0=OPEN.onLoadDone;OPEN.onLoadDone=null;cb0(OPEN.loadOk);
+    }
+    return;
+  }
   OPEN.built=true;
+  /* boot preload waits for heightmap + minimap + map model */
+  OPEN.loadParts={height:false,map:false,model:false};
+  OPEN.loadSettled=false;OPEN.loadOk=false;
+  function miamiPart(part,ok){
+    if(OPEN.loadParts[part])return;
+    OPEN.loadParts[part]=true;
+    if(part==="model")OPEN.loadOk=!!ok;
+    if(OPEN.loadParts.height&&OPEN.loadParts.map&&OPEN.loadParts.model){
+      OPEN.loadSettled=true;
+      if(OPEN.onLoadDone){
+        var cb=OPEN.onLoadDone;OPEN.onLoadDone=null;cb(OPEN.loadOk);
+      }
+    }
+  }
+  OPEN.miamiPart=miamiPart;
   var g=new THREE.Group();OPEN.group=g;g.visible=false;scene.add(g);
   /* sea */
   var sea=new THREE.Mesh(new THREE.PlaneGeometry(3200,3200),
@@ -9851,10 +10235,13 @@ function buildOpenCity(){
     var c=cv.getContext("2d");c.drawImage(hImg,0,0);
     OPEN.heightData=c.getImageData(0,0,MIA.w,MIA.h).data;
     buildLampPools(g);
+    miamiPart("height",true);
   };
+  hImg.onerror=function(){miamiPart("height",false);};
   hImg.src="assets/miami_height_v2.png";
   OPEN.mapImg=new Image();
-  OPEN.mapImg.onload=function(){OPEN.mapReady=true;};
+  OPEN.mapImg.onload=function(){OPEN.mapReady=true;miamiPart("map",true);};
+  OPEN.mapImg.onerror=function(){miamiPart("map",false);};
   OPEN.mapImg.src="assets/miami_minimap_v1.png";
   /* map model */
   if(!sharedGltfLoader){
@@ -9863,7 +10250,9 @@ function buildOpenCity(){
     dl.setDecoderPath("assets/draco/");
     sharedGltfLoader.setDRACOLoader(dl);
   }
-  sharedGltfLoader.load("assets/miami_map_v1.glb",function(gltf){
+  /* v2: textures re-encoded WebP -> JPEG (same 512px pixels);
+     the WebP decode path left some buildings white on desktop */
+  sharedGltfLoader.load("assets/miami_map_v2.glb",function(gltf){
     var winTex=makeTex(128,256,function(c,w,h){
       c.fillStyle="#000";c.fillRect(0,0,w,h);
       var rnd=openRand(777);
@@ -9890,7 +10279,14 @@ function buildOpenCity(){
     });
     g.add(gltf.scene);
     if(S.mode==="open")popup("迈阿密夜城 · 自由驾驶","#3dff7a");
-  },undefined,function(){popup("地图加载失败","#ff5a3c");});
+    miamiPart("model",true);
+  },function(e){
+    if(e&&e.loaded&&typeof bootTaskProgress==="function")
+      bootTaskProgress("miami",e.loaded);
+  },function(){
+    if(S.mode==="open")popup("地图加载失败","#ff5a3c");
+    miamiPart("model",false);
+  });
   /* NPC traffic on real-road loops: 28 cars (was 8, one every
      ~900 m — the city felt empty), split across the four loops
      in proportion to loop length and spaced evenly with a
@@ -10343,7 +10739,7 @@ function applyQuality(){
   VIEW_DIST.traffic=smooth?240:ultra?340:300;
   rimLight.visible=!smooth;
   rimLight.intensity=ultra?0.3:0.22;
-  renderer.toneMappingExposure=ultra?1.03:smooth?0.98:1.0;
+  renderer.toneMappingExposure=ultra?1.22:smooth?1.12:1.18;
   setLampFx(!smooth);
   /* anisotropy per tier, applied to live textures */
   MAX_ANISO=qualityAniso();
@@ -10515,7 +10911,7 @@ window.__shuto={S:S,traffic:traffic,renderer:renderer,scene:scene,
   loadRealModel:loadRealModel,CAR_ORDER:CAR_ORDER,setRaceTrack:setRaceTrack,
   startCountdown:startCountdown,RACE_TRACKS:RACE_TRACKS,MP:MP,input:input,
   turnAngle:function(){return turnAngle;},
-  requestCarSwitch:requestCarSwitch,
+  requestCarSwitch:requestCarSwitch,bootGate:bootGate,
   swapState:function(){return {active:!!swapAnim,camK:swapCamK,
     bootActive:bootGate.active};}}; /* harness/debug handle */
 applyQuality(); /* 高清 tier is the default */
