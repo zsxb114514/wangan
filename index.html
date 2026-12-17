@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<!-- start the engine + hero car downloading while the page
+<!-- start the engine + default car downloading while the page
      parses (crossorigin is required or the GLTFLoader fetch
      misses the preload and downloads the car twice; the other
      six cars start in parallel from JS — preloading all seven
      held the window load event hostage) -->
 <link rel="preload" as="script" href="assets/three.min.js">
-<!-- build log117 start screen upgrade 2026-12-18 (log116 engine sound, log115 meshopt quant) -->
+<!-- build log118-120: car-free start backdrop, landscape-only, roller-door garage entry 2026-12-18 -->
 <link rel="preload" as="fetch" crossorigin type="model/gltf-binary" href="assets/rx7_bn_m1.glb">
 <title>WANGAN無限 · 七辆跑车决战</title>
 <style>
@@ -33,24 +33,21 @@
     user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
   button{touch-action:manipulation}
   #app{position:fixed;inset:0}
-  /* ---- forced in-game landscape (iPhone cannot lock orientation):
-     the whole stage is rotated 90deg and sized with swapped viewport
-     dimensions, so turning the phone makes it upright and full-bleed.
-     Default: content top on the screen's right edge (turn phone
-     counter-clockwise). .flip mirrors it for the other grip. ---- */
-  body.force-land #app{inset:auto;left:0;top:0;
-    width:var(--stage-w,100vh);height:var(--stage-h,100vw);
-    transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}
-  body.force-land.flip #app{transform:rotate(-90deg) translateX(-100%)}
-  #flipBtn{position:absolute;z-index:13;display:none;left:12px;
-    top:calc(88px + env(safe-area-inset-top,0px));
-    padding:7px 13px;cursor:pointer;transform:skewX(-4deg);white-space:nowrap;
-    font-family:inherit;font-size:12.5px;font-weight:900;color:var(--ink-2);
-    background:var(--panel);border:1.5px solid var(--line)}
-  body.force-land #flipBtn{display:block}
-  body.force-land[data-mode="tune"] #flipBtn{top:calc(104px + env(safe-area-inset-top,0px))}
-  body.force-land.racing #flipBtn{display:none}
-  body.force-land.racing.paused #flipBtn{display:block;top:12px}
+  /* ---- log119 landscape-only layout: no orientation toggle,
+     no rotate prompt, no direction lock — the game is simply
+     designed landscape and opens that way. ---- */
+  /* log120 roller-door entry: garage UI stays hidden while the
+     shutter opens / camera pushes in, then fades in */
+  #menu,#musicBar{transition:opacity .55s ease}
+  body.shuttering #menu,body.shuttering #musicBar{
+    opacity:0;pointer-events:none!important}
+  #shutterHint{position:absolute;left:50%;z-index:35;display:none;
+    bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%);padding:5px 14px;pointer-events:none;
+    font-size:12.5px;font-weight:800;letter-spacing:.08em;color:var(--ink-2);
+    background:rgba(6,12,34,.6);border:1px solid var(--line-soft);
+    border-radius:999px;text-shadow:0 2px 8px var(--black)}
+  body.shuttering #shutterHint{display:block}
   #scene{position:absolute;inset:0}
   #scene canvas{display:block;width:100%;height:100%}
   #vignette{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;
@@ -422,8 +419,8 @@
     #gameSub{letter-spacing:.03em}
   }
 
-  /* ---------- landscape phones (body.land: real landscape OR forced
-     rotation when the host locks portrait): full-width stage, two-hand controls ---------- */
+  /* ---------- landscape phones (body.land): full-width stage,
+     two-hand controls ---------- */
     body.land .overlay{padding:calc(8px + env(safe-area-inset-top,0px))
       calc(14px + env(safe-area-inset-right,0px))
       calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))
@@ -477,68 +474,6 @@
     body.land .bigBtn{padding:11px;margin-top:10px}
     body.land .ghostBtn{padding:9px;margin-top:7px}
 
-  /* ---------- landscape entry: obvious button + rotate prompt ---------- */
-  #landBar{position:absolute;z-index:11;right:12px;
-    top:calc(56px + env(safe-area-inset-top,0px));
-    display:flex;align-items:center;justify-content:flex-end;
-    pointer-events:none}
-  #landBtn{pointer-events:auto;cursor:pointer;transform:skewX(-4deg);white-space:nowrap;
-    border:2px solid var(--gold-soft);color:var(--on-gold);font-family:inherit;
-    background:linear-gradient(180deg,var(--gold),var(--orange));
-    font-size:12.5px;font-weight:900;font-style:italic;letter-spacing:.04em;
-    padding:6px 12px;box-shadow:0 3px 0 var(--brown),0 8px 20px rgba(255,170,20,.45)}
-  #landBtn:active{transform:skewX(-4deg) translateY(3px);box-shadow:0 2px 0 var(--brown)}
-  /* unified in-game landscape toggle: icon only, small
-     semi-transparent corner button, same phone glyph as start */
-  /* sits in the quality button's row, just left of it — never
-     over the car-switch arrows (the old below-quality spot
-     collided with the next-car arrow in forced landscape,
-     where the portrait safe-area inset pushed it down) */
-  #landFab{position:absolute;z-index:12;right:162px;
-    top:calc(14px + env(safe-area-inset-top,0px));
-    width:46px;height:34px;padding:0;cursor:pointer;
-    display:flex;align-items:center;justify-content:center;
-    transform:skewX(-4deg);color:var(--ink-2);
-    background:rgba(6,14,34,.55);
-    border:1.5px solid rgba(53,224,255,.55);
-    box-shadow:0 4px 14px rgba(0,0,0,.4)}
-  #landFab:active{transform:skewX(-4deg) translateY(2px)}
-  body.force-land #landFab{right:186px;top:10px}
-  body[data-mode="tune"] #landFab{top:calc(66px + env(safe-area-inset-top,0px))}
-  body.land[data-mode="tune"] #landFab{top:auto;right:auto;
-    left:calc(12px + env(safe-area-inset-left,0px));
-    bottom:calc(58px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-  body.force-land[data-mode="tune"] #landFab{top:auto;right:auto;left:36px;bottom:58px}
-  /* in race/open the quality bar hides and the pause button owns
-     the top-right: sit under it, clear of the tug-of-war bar */
-  body.racing #landFab,body.open #landFab{
-    right:12px;top:calc(58px + env(safe-area-inset-top,0px))}
-  body.force-land.racing #landFab,body.force-land.open #landFab{
-    right:36px;top:58px}
-  @media (min-width:900px){
-    #landFab{top:calc(16px + env(safe-area-inset-top,0px));right:166px}
-    body[data-mode="tune"] #landFab{top:calc(16px + env(safe-area-inset-top,0px));right:652px}
-  }
-  @media (max-width:899px) and (orientation:portrait){
-    body:not(.land) #landFab{top:calc(8px + env(safe-area-inset-top,0px));right:154px}
-    body:not(.land)[data-mode="tune"] #landFab{top:auto;right:auto;left:12px;
-      bottom:calc(min(58dvh,600px) + 10px)}
-  }
-  #landBtn .landIcon{display:inline-block;margin-right:4px;font-style:normal}
-  body.land #landBar{margin:0;padding:0;
-    right:calc(12px + env(safe-area-inset-right,0px));left:auto;
-    top:calc(54px + env(safe-area-inset-top,0px))}
-  body.land #landBtn{font-size:13px;padding:6px 14px;border-width:1.5px;
-    box-shadow:0 3px 0 var(--brown),0 8px 20px rgba(255,170,20,.4)}
-  /* Forced landscape rotates the whole stage (see body.force-land);
-     native landscape uses the same body.land layout unrotated. */
-  #landToast{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top,0px));z-index:30;pointer-events:none;
-    transform:translateX(-50%) skewX(-4deg);white-space:nowrap;opacity:0;
-    padding:6px 14px;font-size:13px;font-weight:900;font-style:italic;
-    color:var(--white);background:rgba(6,12,34,.66);border:1.5px solid var(--gold-line);
-    border-radius:999px;text-shadow:0 2px 10px var(--black)}
-  #landToast.show{animation:landToast 2.2s ease-out forwards}
-  @keyframes landToast{0%{opacity:0}12%{opacity:1}78%{opacity:1}100%{opacity:0}}
   /* landscape fixes that the old height/width media queries used to cover */
   body.land #tunePanel{left:auto;top:0;bottom:0;height:auto;border-top:none;
     border-left:2px solid var(--gold-line)}
@@ -554,38 +489,7 @@
     .carCard .spec{display:none}
   }
 
-  /* ---------- compact portrait menu, landscape panel ---------- */
-  /* portrait phones: title clears the music bar, hint gets a readable pill,
-     the whole top stack stays compact so the car owns the middle */
-  @media (max-width:899px) and (orientation:portrait){
-    /* portrait garage, simplified: the neon GARAGE sign already
-       carries the name, so the big title goes; the bottom stack
-       (name+track row, car strip, 2x2 buttons) compresses to
-       well under 28% of the screen so the car owns the frame.
-       body.land (forced landscape in a portrait viewport) is
-       excluded — landscape layout stays exactly as it was. */
-    body:not(.land) #titleTop{display:none}
-    body:not(.land) #menu{justify-content:flex-end;
-      padding:calc(10px + env(safe-area-inset-top,0px))
-      10px calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-    body:not(.land) #selInfo{padding:4px 10px;gap:8px}
-    body:not(.land) #selName{font-size:15px;max-width:150px}
-    body:not(.land) .raceTrackBtn{font-size:11px;padding:3px 6px}
-    body:not(.land) #trackSel{gap:4px}
-    body:not(.land) #carCards{gap:6px;padding:5px 2px 6px}
-    body:not(.land) .carCard{flex-basis:112px;padding:6px 10px}
-    body:not(.land) .carCard .model{font-size:16px}
-    body:not(.land) #menuBtns{gap:6px;margin-top:0}
-    body:not(.land) #tuneBtn,body:not(.land) #mpBtn,
-    body:not(.land) #openBtn,body:not(.land) #startBtn{
-      flex:1 1 42%;min-width:0;font-size:13.5px;padding:7px 2px}
-    body:not(.land) #startBtn{font-size:14.5px}
-    body:not(.land) .carArrow{width:40px;height:64px;font-size:40px;top:42%}
-    #musicBar{top:calc(8px + env(safe-area-inset-top,0px));right:8px;gap:4px}
-    body[data-mode="tune"] #musicBar{top:auto;bottom:calc(min(58dvh,600px) + 10px);right:8px}
-    .musicBtn{min-height:32px;padding:5px 8px;font-size:11.5px}
-    #landBtn{font-size:12.5px;padding:6px 12px}
-  }
+  /* ---------- landscape panel ---------- */
   /* landscape phones: panel fits the short height, foot buttons 2x2,
      nothing clipped, car preview keeps the left ~58% of the stage */
   body.land #tunePanel{width:min(348px,46vw);padding:8px 10px
@@ -597,19 +501,15 @@
   body.land #tuneTitle .t1{font-size:26px}
   body.land #tuneTop{padding-top:calc(8px + env(safe-area-inset-top,0px));
     padding-right:calc(min(348px,46vw) + 12px)}
-  body.land #landBar{right:calc(12px + env(safe-area-inset-right,0px));left:auto}
-  body.land[data-mode="tune"] #landBar{display:none}
   /* car cards: no truncated brand/spec lines */
   .carCard .brand{letter-spacing:.03em}
   #selSpec{max-width:230px}
   @media (max-width:680px){#selSpec{max-width:150px}}
 
-  /* ================= landscape redo + forced-landscape stage =================
-     body.land covers BOTH native landscape (phone really rotated) and
-     forced landscape (stage CSS-rotated inside a portrait viewport).
-     In forced mode the viewport media queries still see portrait, so
-     every portrait/small-screen rule that would leak into the stage is
-     explicitly reset under body.land / body.force-land below. */
+  /* ================= landscape layout (log119: the only layout) ====
+     body.land = short landscape phones; taller landscape (desktop /
+     tablet) uses the base rules. Portrait never reaches the game:
+     the rotate prompt covers it. */
   /* desktop: all seven cards fit, nothing cut off at the right edge */
   @media (min-width:900px){
     #carCards{overflow-x:visible}
@@ -618,8 +518,6 @@
     .carCard .model{font-size:21px}
     .carCard .spec{font-size:11px}
   }
-  /* wide+tall desktop is already landscape: no rotate button needed */
-  @media (min-width:1024px) and (min-height:621px){#landBar{display:none}}
 
   /* --- landscape menu: big car centre-left, full 7-card strip --- */
   body.land #titleTop{padding-top:0}
@@ -627,7 +525,6 @@
   body.land #gameSub{font-size:11px;margin-top:1px}
   body.land #selInfo{padding:4px 12px}
   body.land #selName{font-size:17px}
-  body.land #landToast{top:calc(52px + env(safe-area-inset-top,0px))}
   body.land #menuBottom{max-width:none}
   body.land #selInfo{gap:12px}
   body.land #selStats{max-width:380px}
@@ -642,11 +539,8 @@
   body.land #menuBtns{gap:10px}
   body.land #tuneBtn{flex-basis:158px;font-size:17px}
   body.land #startBtn{flex-basis:238px;font-size:20px}
-  body.land #landBtn{font-size:12.5px;padding:6px 12px}
   body.land .musicBtn{min-height:36px;padding:6px 10px;font-size:12px}
   body.land #popup{font-size:34px}
-  body.land #landToast{font-size:13px;padding:6px 14px}
-  #landToast.long{animation-duration:3.4s}
 
   /* --- landscape tuning: car owns the left, wide scrollable panel --- */
   body.land #tunePanel{width:min(392px,47%);padding:10px 12px
@@ -678,24 +572,6 @@
   body.land #resultCard .ghostBtn{padding:8px;margin-top:7px;font-size:14px}
   body.land #pauseCard{max-height:94%;overflow-y:auto}
 
-  /* --- forced stage: portrait safe-area insets rotate with the phone,
-     so pad both stage sides for the notch and keep the top tight --- */
-  body.force-land .overlay{padding:8px 36px
-    calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-  body.force-land #controls{padding:0 36px
-    calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-  body.force-land #topbar{padding:8px 36px 0}
-  body.force-land #speedo{right:36px;top:52px}
-  body.force-land #openSpeedBox{right:36px}
-  body.force-land #musicBar{top:10px;right:36px}
-  body.force-land[data-mode="tune"] #musicBar{top:auto;left:36px;bottom:12px;right:auto}
-  body.force-land #landBar{right:36px;top:54px;left:auto}
-  body.force-land #flipBtn{left:36px;top:52px}
-  body.force-land[data-mode="tune"] #flipBtn{top:104px}
-  body.force-land.racing.paused #flipBtn{top:12px}
-  body.force-land #tuneTop{padding-top:10px;padding-left:36px;
-    padding-right:calc(min(392px,47%) + 12px)}
-  body.force-land #tunePanel{padding-right:36px}
   @media (max-width:680px){
     .tuneTab{min-width:0;padding:13px 4px;font-size:14px}
     .footBtn{font-size:14px}
@@ -703,9 +579,6 @@
     #tuneSpecLine{font-size:11px}
     #speedo{bottom:calc(234px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   }
-  /* leak resets from portrait / max-width media queries */
-  body.force-land .carCard .spec,body.force-land .carCard .stat{display:none}
-
   /* --- compact car-select strip: name-only cards, bigger preview --- */
   #selInfo{padding:6px 14px;gap:12px;align-items:baseline}
   #selName{max-width:none}
@@ -736,7 +609,7 @@
   body.land .carCard .dot{width:8px;height:8px}
   /* landscape phones: the bottom stack (name bar + car strip +
      buttons) compresses to about a fifth of the short height so
-     the car owns the garage view; portrait keeps full sizes */
+     the car owns the garage view */
   body.land #menuBottom{max-width:none}
   body.land #selInfo{padding:0 12px}
   body.land #selName{font-size:13px;line-height:1.2}
@@ -831,25 +704,19 @@
   body.land #mpVs{margin:8px 0 2px}
 
   /* ---------- start screen + boot loading ----------
-     Tokyo night PA backdrop (landscape / portrait art by screen
-     orientation), title in the empty sky up top, PLAY low over
-     the wet asphalt. The seven cars preload behind it; tapping
-     PLAY swaps the button for a bare progress bar + percentage
-     (no car names), then the garage opens by itself. */
+     Car-free Tokyo bayshore backdrop (landscape art, day/night
+     by local time), neon title in the sky, START ENGINE low
+     over the wet asphalt. The seven cars preload behind it;
+     tapping START swaps the button for a progress bar, then
+     the roller-door transition opens the garage. */
   #bootLoad{position:absolute;inset:0;z-index:40;display:flex;
     text-align:center;overflow:hidden;background-color:var(--bg);
     transition:opacity .45s ease}
-  /* log117 layers: two crossfading backdrop frames (day/night
-     lineup + hero rotation), living-background canvas, scrim.
-     JS picks the frame; CSS defaults keep first paint sane. */
+  /* log118: single car-free day/night backdrop (cover, JS picks
+     day vs night), living-background canvas, scrim. */
   .bgLayer{position:absolute;inset:0;background-size:cover;
-    background-position:center 42%;opacity:0;
-    transition:opacity 1.2s ease;pointer-events:none}
-  .bgLayer.on{opacity:1}
-  #bgA{background-image:url("assets/start_bg_land_v1.webp")}
-  @media (orientation:portrait){
-    .bgLayer{background-position:center 38%}
-    #bgA{background-image:url("assets/start_bg_port_v1.webp")}}
+    background-position:center 46%;pointer-events:none}
+  #bgA{background-image:url("assets/start_bg_land_v2.webp")}
   #alive{position:absolute;inset:0;width:100%;height:100%;
     pointer-events:none}
   #bgScrim{position:absolute;inset:0;pointer-events:none;
@@ -857,34 +724,13 @@
       transparent 60%,rgba(2,6,20,.62))}
   body.day #bgScrim{background:linear-gradient(180deg,rgba(4,24,64,.38),
     transparent 34%,transparent 62%,rgba(4,20,52,.5))}
-  #heroName{position:absolute;z-index:2;left:14px;
-    bottom:calc(12px + env(safe-area-inset-bottom,0px));
-    font-size:12px;font-weight:800;letter-spacing:.14em;
-    color:var(--ink-dim);text-shadow:0 2px 10px var(--black);
-    opacity:0;transition:opacity .6s ease;pointer-events:none}
-  #heroName.on{opacity:.92}
   #bootLoad.done{opacity:0;pointer-events:none}
-  /* wide-phone layers (19.5:9): blurred cover fill behind a
-     fully-contained backdrop so the whole car lineup stays
-     visible instead of cover-cropping it away */
-  #bootLoad::before,#bootLoad::after{content:"";position:absolute;
-    inset:0;opacity:0;pointer-events:none}
-  #bootLoad::before{background:var(--boot-bg,
-      url("assets/start_bg_land_v1.webp")) center 42%/cover no-repeat;
-    filter:blur(26px) brightness(.55) saturate(1.25);
-    transform:scale(1.18)}
-  #bootLoad::after{background:
-      linear-gradient(180deg,rgba(2,6,20,.5),transparent 34%,
-        transparent 62%,rgba(2,6,20,.55)),
-      var(--boot-bg,url("assets/start_bg_land_v1.webp"))
-      center/contain no-repeat}
   .bootInner{position:relative;z-index:1;flex:1;display:flex;
     flex-direction:column;align-items:center;justify-content:space-between;
-    padding:calc(6vh + env(safe-area-inset-top,0px)) 16px
-      calc(4vh + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-  /* landscape (real or forced): vh is the long axis, so vh padding
-     shoved PLAY toward mid-screen — use small px insets instead,
-     keeping PLAY low near the bottom edge, clear of the title */
+    padding:calc(8vh + env(safe-area-inset-top,0px)) 16px
+      calc(6vh + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  /* short landscape phones: small px insets keep START ENGINE
+     low near the bottom edge, clear of the title */
   body.land .bootInner{padding-top:calc(16px + env(safe-area-inset-top,0px));
     padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
   body.land .bootTitle{font-size:clamp(34px,7vw,52px)}
@@ -996,15 +842,6 @@
     text-shadow:0 0 22px rgba(255,45,45,1),0 0 44px rgba(255,45,45,.8),
       0 2px 5px #000}
   .bootBottom{display:flex;flex-direction:column;align-items:center;gap:12px}
-  #bootLandBtn{display:inline-flex;align-items:center;gap:7px;
-    padding:6px 14px;cursor:pointer;transform:skewX(-4deg);
-    font-family:inherit;font-size:12.5px;font-weight:900;
-    letter-spacing:.03em;color:var(--ink-2);
-    background:rgba(6,14,34,.66);
-    border:1.5px solid rgba(53,224,255,.65);
-    box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 14px rgba(53,224,255,.25)}
-  #bootLandBtn:active{transform:skewX(-4deg) translateY(2px)}
-  #bootLandBtn svg{display:block}
   #bootLoadUI{display:none;width:min(520px,84vw)}
   #bootLoad.loading #bootLoadUI{display:block}
   #bootLoad.loading #bootStartBtn{display:none}
@@ -1033,38 +870,17 @@
     background:linear-gradient(90deg,var(--blue),var(--cyan));
     box-shadow:0 0 14px rgba(53,224,255,.8);transition:transform .25s ease}
 
-  /* ---- start backdrop by effective aspect ratio ----
-     >=19:10 (19.5:9 phones, real or forced landscape):
-     contain + blurred fill, title in the sky, rotor button
-     bottom-right over the asphalt so it never covers the
-     RX-7 / lineup. 16:9 keeps the plain cover above;
-     portrait keeps the portrait art. */
+  /* ---- wide screens (>=19:10 landscape):
+     backdrop stays plain cover (no contain band, no blurred
+     fill); title + START ENGINE stay centred, just smaller
+     so both fit the short axis with the skyline between. */
   @media (min-aspect-ratio:19/10){
-    body #bootLoad{background-image:none}
-    body #bootLoad::before,body #bootLoad::after{opacity:1}
-    body .bootInner,body.land .bootInner{padding-top:10px;
+    body .bootInner,body.land .bootInner{padding-top:12px;
+      padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));
       padding-left:max(16px,env(safe-area-inset-left,0px));
       padding-right:max(16px,env(safe-area-inset-right,0px))}
     body .bootTitle,body.land .bootTitle{font-size:min(44px,11.5vh)}
-    body .bootBottom{flex-direction:row;align-self:flex-end;
-      align-items:center;gap:14px}
-    body #bootLoad.loading .bootBottom{align-self:center}
     body #bootStartBtn,body.land #bootStartBtn{--d:84px}
-    body .bgLayer,body #alive,body #bgScrim{display:none}
-  }
-  @media (orientation:portrait) and (max-aspect-ratio:10/19){
-    body.force-land #bootLoad{background-image:none}
-    body.force-land #bootLoad::before,body.force-land #bootLoad::after{opacity:1}
-    body.force-land .bootInner,body.force-land.land .bootInner{padding-top:10px;
-      padding-left:max(16px,env(safe-area-inset-left,0px));
-      padding-right:max(16px,env(safe-area-inset-right,0px))}
-    body.force-land .bootTitle,body.force-land.land .bootTitle{font-size:min(44px,11.5vh)}
-    body.force-land .bootBottom{flex-direction:row;align-self:flex-end;
-      align-items:center;gap:14px}
-    body.force-land #bootLoad.loading .bootBottom{align-self:center}
-    body.force-land #bootStartBtn,body.force-land.land #bootStartBtn{--d:84px}
-    body.force-land .bgLayer,body.force-land #alive,
-    body.force-land #bgScrim{display:none}
   }
   @media (prefers-reduced-motion:reduce){
     #bootStartBtn{animation:none}
@@ -1073,7 +889,6 @@
     .bootTitle .ch.gold{text-shadow:0 0 34px rgba(255,170,0,.9),
       0 4px 0 var(--brown)}
     .bootSub{opacity:1;transition:none}
-    .bgLayer{transition:none}
     #bootStartBtn .halo{transition:none}}
 
 
@@ -1117,9 +932,6 @@
     box-shadow:0 4px 0 rgba(2,6,20,.85)}
   #startBtn{box-shadow:0 5px 0 var(--red-dark),0 10px 26px rgba(255,90,31,.35)}
   /* landscape toggle: ghost */
-  #landBtn{background:rgba(6,14,34,.55);border:1.5px solid var(--line);
-    color:var(--ink-2);box-shadow:none}
-  #landBtn:active{box-shadow:none}
   /* day/night: panel secondaries, icon carries the meaning */
   #dayBtn,#nightBtn{background:linear-gradient(180deg,rgba(18,38,92,.95),rgba(7,16,44,.97));
     border:1.5px solid var(--line);box-shadow:0 4px 0 rgba(2,6,20,.85);
@@ -1151,8 +963,7 @@
   <div id="errBox"></div>
   <div id="fdLoading" style="position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:20;display:block;padding:16px 26px;background:rgba(6,12,34,.88);border:1.5px solid rgba(255,210,62,.65);color:#ffe9a8;font-size:17px;font-weight:900;letter-spacing:.08em;text-align:center">加载中…</div>
   <div id="bootLoad">
-    <div class="bgLayer on" id="bgA"></div>
-    <div class="bgLayer" id="bgB"></div>
+    <div class="bgLayer" id="bgA"></div>
     <canvas id="alive" aria-hidden="true"></canvas>
     <div id="bgScrim"></div>
     <div class="bootInner">
@@ -1174,18 +985,10 @@
           <div id="bootPct" class="num">0%</div>
           <div id="bootStage">第一阶段 · 加载车辆 0/7</div>
         </div>
-        <button id="bootLandBtn" type="button" aria-label="切换横屏竖屏">
-          <svg width="26" height="16" viewBox="0 0 26 16" fill="none"
-            aria-hidden="true"><rect x="1.2" y="1.2" width="23.6" height="13.6"
-            rx="3" stroke="#35e0ff" stroke-width="1.8"/>
-            <circle cx="21.6" cy="8" r="1.3" fill="#35e0ff"/></svg>
-          <span id="bootLandText">横屏试试呢</span>
-        </button>
       </div>
     </div>
-    <div id="heroName"></div>
   </div>
-  <div id="landToast">⟳ 请横过手机游玩</div>
+  <div id="shutterHint">点任意处跳过</div>
   <div id="stage2Wait" role="status" aria-label="后台加载中">
     <div id="stage2Text">第二阶段加载中…</div>
     <div id="stage2BarWrap"><div id="stage2Bar"></div></div>
@@ -1349,14 +1152,6 @@
   <div id="musicBar">
     <button class="musicBtn" id="qualityBtn" aria-label="画质档位">高清</button>
   </div>
-  <button id="landFab" type="button" aria-label="切换横屏竖屏"
-    title="切换横屏/竖屏">
-    <svg width="26" height="16" viewBox="0 0 26 16" fill="none"
-      aria-hidden="true"><rect x="1.2" y="1.2" width="23.6" height="13.6"
-      rx="3" stroke="#35e0ff" stroke-width="1.8"/>
-      <circle cx="21.6" cy="8" r="1.3" fill="#35e0ff"/></svg>
-  </button>
-
   <div id="openHud">
     <canvas id="openMap" width="296" height="296"></canvas>
     <button id="openExitBtn">◀ 回车房</button>
@@ -1402,127 +1197,23 @@ var pick=function(arr){return arr[Math.floor(Math.random()*arr.length)]};
 var REDUCED=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 
-/* ================= landscape entry =================
-   Primary scheme: FORCED in-game landscape. iOS webviews cannot lock
-   orientation, so tapping 横屏游玩 immediately rotates the whole stage
-   90deg with swapped dimensions (body.force-land); turning the phone
-   makes it upright, full-bleed, text horizontal. A 翻转方向 button
-   mirrors the rotation for the other grip. Fullscreen + orientation
-   lock are attempted best-effort and never block entry; if the device
-   really rotates (wide viewport) the CSS rotation is dropped and the
-   native landscape layout takes over. Exiting returns to portrait.
-   DOM buttons hit-test through the CSS transform natively; canvas
-   drags convert screen points with stagePoint(). Rotation mid-race
-   auto-pauses; tuning/menu state is never touched. */
-var LAND={force:false,flip:false};
-function effW(){return LAND.force?window.innerHeight:window.innerWidth;}
-function effH(){return LAND.force?window.innerWidth:window.innerHeight;}
-function isRealLandscape(){return window.innerWidth>window.innerHeight;}
-function landActive(){return LAND.force||isRealLandscape();}
-function stagePoint(e){
-  if(!LAND.force)return{x:e.clientX,y:e.clientY};
-  if(!LAND.flip)return{x:e.clientY,y:window.innerWidth-e.clientX};
-  return{x:window.innerHeight-e.clientY,y:e.clientX};
-}
-function updateLandUI(){
-  /* start-screen hint invites the other orientation; the in-game
-     toggle is icon-only, no text */
-  var hint=landActive()?"竖屏试试呢":"横屏试试呢";
-  var boot=$("bootLandText");
-  if(boot)boot.textContent=hint;
-}
-var lastOrientation=null;
-function syncLand(){
-  /* device really rotated: native landscape replaces CSS rotation */
-  if(LAND.force&&isRealLandscape())LAND.force=false;
-  document.body.classList.toggle("force-land",LAND.force);
-  document.body.classList.toggle("flip",LAND.force&&LAND.flip);
-  var land=LAND.force||(isRealLandscape()&&window.innerHeight<=620);
-  document.body.classList.toggle("land",land);
-  document.documentElement.style.setProperty("--stage-w",window.innerHeight+"px");
-  document.documentElement.style.setProperty("--stage-h",window.innerWidth+"px");
-  var orient=isRealLandscape()?"land":"port";
-  if(lastOrientation&&lastOrientation!==orient){
-    if(typeof S!=="undefined"){
-      if(S.mode==="tune"||S.mode==="menu"||S.mode==="lobby")framePreview();
-      if((S.mode==="race"||S.mode==="count")&&!S.paused)pauseRace(true);
-    }
-  }
-  lastOrientation=orient;
-  updateLandUI();
+/* ================= landscape-only (log119) =================
+   No orientation toggle, no rotate prompt, no auto-rotation:
+   every screen is laid out for landscape and opens that way.
+   body.land only marks short landscape phones for the compact
+   layout; nothing intercepts or reacts to portrait. */
+function effW(){return window.innerWidth;}
+function effH(){return window.innerHeight;}
+function syncOrientation(){
+  document.body.classList.toggle("land",
+    window.innerWidth>=window.innerHeight&&window.innerHeight<=620);
+  if(typeof bootAliveResize==="function")bootAliveResize();
 }
 function framePreview(){
   var asp=effW()/Math.max(effH(),1);
-  S.tuneRadius=asp<0.62?9.7:(asp<0.9?8.8:(asp<1.3?8.2:(asp<1.7?7.6:7.0)));
+  S.tuneRadius=asp<1.3?8.2:(asp<1.7?7.6:7.0);
   S.tuneHeight=1.95;S.menuZoom=1;
 }
-function showLandToast(text,long){
-  var t=$("landToast");if(!t)return;
-  if(text)t.textContent=text;
-  t.classList.remove("show");t.classList.toggle("long",!!long);
-  void t.offsetWidth;t.classList.add("show");
-}
-function tryFullscreenLock(){
-  /* best-effort only: failure must never block forced landscape */
-  try{
-    var el=document.documentElement;
-    var req=el.requestFullscreen||el.webkitRequestFullscreen;
-    var lock=function(){
-      try{
-        if(screen.orientation&&screen.orientation.lock){
-          var lp=screen.orientation.lock("landscape");
-          if(lp&&lp.catch)lp.catch(function(){});
-        }
-      }catch(e){}
-    };
-    if(req){
-      var fp=req.call(el);
-      if(fp&&fp.then)fp.then(lock,function(){});
-      else lock();
-    }else lock();
-  }catch(e){}
-}
-function exitFullscreen(){
-  try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();}catch(e){}
-  try{
-    if(document.fullscreenElement&&document.exitFullscreen){
-      var px=document.exitFullscreen();
-      if(px&&px.catch)px.catch(function(){});
-    }
-  }catch(e){}
-}
-function toggleLandscape(){
-  initAudio();
-  if(LAND.force){
-    LAND.force=false;exitFullscreen();
-    syncLand();resize();
-    if(typeof S!=="undefined"&&(S.mode==="menu"||S.mode==="tune"))framePreview();
-    showLandToast("已退出横屏 · 竖屏游玩");
-    return;
-  }
-  if(isRealLandscape()&&document.fullscreenElement){
-    exitFullscreen();syncLand();resize();return;
-  }
-  if(isRealLandscape()){
-    syncLand();resize();
-    showLandToast("⟳ 竖屏试试呢 · 把手机竖着拿就行");
-    return;
-  }
-  /* portrait: enter forced landscape immediately, then try the
-     system path in the background (Android may really rotate) */
-  LAND.force=true;
-  syncLand();resize();
-  if(typeof S!=="undefined"){
-    if(S.mode==="menu"||S.mode==="tune")framePreview();
-    if((S.mode==="race"||S.mode==="count")&&!S.paused)pauseRace();
-  }
-  showLandToast("⟳ 请横过手机游玩",true);
-  tryFullscreenLock();
-}
-["landFab","bootLandBtn"].forEach(function(id){
-  var b=$(id);if(b)b.addEventListener("click",toggleLandscape);
-});
-document.addEventListener("fullscreenchange",function(){syncLand();resize();});
 document.addEventListener("contextmenu",function(e){e.preventDefault();});
 
 /* ================= renderer / scene ================= */
@@ -1663,7 +1354,7 @@ function updateCarLights(x,y,z,fx,fz,dist,spotOn){
 }
 
 function resize(){
-  syncLand();
+  syncOrientation();
   var w=effW(),h=effH();
   renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
 }
@@ -5598,6 +5289,100 @@ function finishBootGate(){
   if(btn)btn.classList.add("ready");
   if(bootGate.started)enterBootGarage();
 }
+/* ---- log120 roller-door entry transition ----
+   First garage entry only: the start screen fades to the
+   closed front roller door filling the frame, the door rolls
+   up (~1.2s, low rolling rumble), ceiling lamp rows switch on
+   front-to-back, the neon sign flickers alive and the camera
+   pushes through the doorway onto the normal garage framing
+   as the UI fades in. ~2.5s total, tap anywhere to skip,
+   prefers-reduced-motion skips it outright.
+   Stage-2 background loading is untouched. Returning from a
+   race never replays it. */
+var SHUTTER={active:false,played:false,t:0,hemi:1.15,moon:1.75,
+  clunked:false};
+function playShutterSound(){
+  if(!AC||muted||!noiseBuf)return;
+  try{
+    var t0=AC.currentTime+0.22;
+    var src=AC.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+    var f=AC.createBiquadFilter();f.type="lowpass";
+    f.frequency.setValueAtTime(160,t0);
+    f.frequency.linearRampToValueAtTime(340,t0+0.7);
+    f.frequency.linearRampToValueAtTime(190,t0+1.35);
+    var g=AC.createGain();
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(0.11,t0+0.25);
+    g.gain.setValueAtTime(0.11,t0+1.1);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+1.45);
+    src.connect(f);f.connect(g);g.connect(sfxGain||AC.destination);
+    src.start(t0);src.stop(t0+1.5);
+    var o=AC.createOscillator(),og=AC.createGain();
+    o.type="triangle";o.frequency.setValueAtTime(52,t0);
+    o.frequency.linearRampToValueAtTime(66,t0+1.2);
+    og.gain.setValueAtTime(0.0001,t0);
+    og.gain.exponentialRampToValueAtTime(0.045,t0+0.3);
+    og.gain.exponentialRampToValueAtTime(0.0001,t0+1.4);
+    o.connect(og);og.connect(sfxGain||AC.destination);
+    o.start(t0);o.stop(t0+1.45);
+  }catch(e){}
+}
+function startShutterEntry(){
+  if(SHUTTER.played||REDUCED)return false;
+  if(!garageGroup||!garageDoorFront)return false;
+  SHUTTER.played=true;SHUTTER.active=true;SHUTTER.t=0;
+  SHUTTER.clunked=false;
+  SHUTTER.hemi=hemiLight.intensity;SHUTTER.moon=moonLight.intensity;
+  garageLamps.forEach(function(l){l.mat.color.setHex(0x27334a);});
+  if(garageSignMat)garageSignMat.opacity=0.12;
+  document.body.classList.add("shuttering");
+  playShutterSound();
+  return true;
+}
+function endShutterEntry(){
+  if(!SHUTTER.active)return;
+  SHUTTER.active=false;
+  if(garageDoorFront){
+    garageDoorFront.scale.y=1;garageDoorFront.position.y=2.45;
+  }
+  garageLamps.forEach(function(l){l.mat.color.setHex(0xeaf4ff);});
+  if(garageSignMat)garageSignMat.opacity=1;
+  hemiLight.intensity=SHUTTER.hemi;moonLight.intensity=SHUTTER.moon;
+  document.body.classList.remove("shuttering");
+}
+function updateShutter(dt){
+  if(!SHUTTER.active)return;
+  SHUTTER.t+=dt;
+  var t=SHUTTER.t;
+  /* door rolls up 0.25s -> 1.45s, slats compressing to the top */
+  var dk=smooth01(clamp((t-0.25)/1.2,0,1));
+  if(garageDoorFront){
+    var sy=1-dk*0.93;
+    garageDoorFront.scale.y=sy;
+    garageDoorFront.position.y=4.9-4.9*sy/2;
+  }
+  if(dk>=1&&!SHUTTER.clunked){
+    SHUTTER.clunked=true;beep(72,0.16,"sine",0.14,44);
+  }
+  /* lamp rows front -> back, with a starter flicker */
+  garageLamps.forEach(function(l){
+    var onAt=l.z<0?0.55:0.9;
+    var on=t>=onAt&&(t>onAt+0.14||Math.sin(t*90)>-0.2);
+    l.mat.color.setHex(on?0xeaf4ff:0x27334a);
+  });
+  if(garageSignMat){
+    garageSignMat.opacity=t<1.2?0.12:
+      (t<1.45?(Math.sin(t*70)>0?0.85:0.25):1);
+  }
+  /* room light follows the lamps */
+  var lk=smooth01(clamp((t-0.5)/1.1,0,1));
+  hemiLight.intensity=SHUTTER.hemi*(0.3+0.7*lk);
+  moonLight.intensity=SHUTTER.moon*(0.35+0.65*lk);
+  if(t>=2.5)endShutterEntry();
+}
+window.addEventListener("pointerdown",function(){
+  if(SHUTTER.active)endShutterEntry(); /* tap anywhere skips */
+},true);
 function enterBootGarage(){
   if(bootGate.entered||!bootGate.ready)return;
   bootGate.entered=true;bootGate.active=false;
@@ -5607,7 +5392,7 @@ function enterBootGarage(){
     setTimeout(function(){el.style.display="none";},550);
   }
   var fd=$("fdLoading");if(fd)fd.style.display="none";
-  beep(880,0.14,"square",0.1);
+  if(!startShutterEntry())beep(880,0.14,"square",0.1);
 }
 
 /* ---- stage 2: tracks + Miami + NPC cars in the background ---- */
@@ -5840,98 +5625,27 @@ function bootStart(){
   if(el)el.classList.add("loading");
   bootRender();
 }
-/* ---- log117 start screen: day/night backdrop, hero rotation,
+/* ---- log118 start screen: car-free day/night backdrop,
    living background, neon title, START ENGINE ignition ----
-   Day (06:00-18:00 local) shows the daytime lineup only; at
-   night the backdrop crossfades lineup -> 7 hero frames every
-   6s. Hero frames prefetch serially at idle only after stage-1
-   car loading settles, so they never compete with the models;
-   unloaded frames are skipped. Pressing START ENGINE plays
-   the log116 RX-7 ignition-idle voice and enters immediately
-   (the press animation never gates the tap). */
+   The log117 hero-car rotation / daytime lineup / car-name
+   label are gone (owner: remove the car visual); what stays
+   is the empty Tokyo bayshore backdrop — day art 06:00-18:00
+   local, night art otherwise — with light trails over it.
+   Pressing START ENGINE plays the log116 RX-7 ignition-idle
+   voice and enters immediately (the press animation never
+   gates the tap). */
 var bootRevved=false;
 var bootMode=(function(){
   var h=new Date().getHours();
   return (h>=6&&h<18)?"day":"night";
 })();
-var BOOT_HEROES=[
-  {id:"lineup",name:"",night:"start_bg",day:"start_bg_day"},
-  {id:"rx7",name:"RX-7 FD3S",night:"hero_rx7"},
-  {id:"gtr",name:"GT-R R35",night:"hero_gtr"},
-  {id:"r34",name:"SKYLINE R34",night:"hero_r34"},
-  {id:"supra",name:"GR SUPRA",night:"hero_supra"},
-  {id:"p911",name:"911 TURBO S",night:"hero_p911"},
-  {id:"nsx",name:"NSX",night:"hero_nsx"},
-  {id:"huracan",name:"HURACÁN",night:"hero_huracan"}
-];
-var bootHeroIdx=0,bootBgFront=null,bootBgBack=null;
-var bootHeroLoaded={},bootPrefetchStarted=false;
-function bootLand(){
-  return document.body.classList.contains("force-land")||
-    window.innerWidth>=window.innerHeight;
+function bootBgUrl(){
+  return "assets/start_bg"+(bootMode==="day"?"_day":"")+"_land_v2.webp";
 }
-function bootBgUrl(idx,land){
-  var h=BOOT_HEROES[idx];
-  var base=(bootMode==="day"&&h.day)?h.day:h.night;
-  return "assets/"+base+(land?"_land_v1.webp":"_port_v1.webp");
-}
-function bootShowBg(instant){
-  var url=bootBgUrl(bootHeroIdx,bootLand());
-  /* wide-screen contain layers follow the same frame (land art) */
-  var el=$("bootLoad");
-  if(el)el.style.setProperty("--boot-bg",
-    'url("'+bootBgUrl(bootHeroIdx,true)+'")');
-  if(instant||!bootBgBack){
-    bootBgFront.style.backgroundImage='url("'+url+'")';
-    bootBgFront.classList.add("on");
-    if(bootBgBack)bootBgBack.classList.remove("on");
-  }else{
-    bootBgBack.style.backgroundImage='url("'+url+'")';
-    bootBgBack.classList.add("on");
-    bootBgFront.classList.remove("on");
-    var t=bootBgFront;bootBgFront=bootBgBack;bootBgBack=t;
-  }
-  var hn=$("heroName");
-  if(hn){
-    hn.textContent=BOOT_HEROES[bootHeroIdx].name;
-    hn.classList.toggle("on",!!BOOT_HEROES[bootHeroIdx].name);
-  }
+function bootShowBg(){
+  var el=$("bgA");
+  if(el)el.style.backgroundImage='url("'+bootBgUrl()+'")';
   document.body.classList.toggle("day",bootMode==="day");
-}
-function bootPrefetchHeroes(){
-  if(bootPrefetchStarted||bootMode==="day")return;
-  bootPrefetchStarted=true;
-  var queue=[];
-  for(var i=1;i<BOOT_HEROES.length;i++){
-    queue.push(bootBgUrl(i,true));
-    queue.push(bootBgUrl(i,false));
-  }
-  (function next(){
-    if(!queue.length||bootGate.started)return;
-    var url=queue.shift();
-    var im=new Image();
-    im.onload=im.onerror=function(){
-      bootHeroLoaded[url]=true;next();
-    };
-    im.src=url;
-  })();
-}
-var bootRotateTimer=null;
-function bootArmRotation(){
-  if(bootRotateTimer)clearInterval(bootRotateTimer);
-  if(REDUCED||bootMode==="day")return;
-  bootRotateTimer=setInterval(function(){
-    if(document.hidden||bootGate.started)return;
-    /* prefetch only once stage-1 cars are in: no bandwidth fight */
-    if(bootGate.ready)bootPrefetchHeroes();
-    for(var step=1;step<=BOOT_HEROES.length;step++){
-      var idx=(bootHeroIdx+step)%BOOT_HEROES.length;
-      if(idx===0||bootHeroLoaded[bootBgUrl(idx,bootLand())]){
-        if(idx!==bootHeroIdx){bootHeroIdx=idx;bootShowBg(false);}
-        return;
-      }
-    }
-  },6000);
 }
 /* living background: highway light trails, skyline neon
    breathing, wet-asphalt shimmer; degrades on low fps */
@@ -5956,19 +5670,20 @@ var bootAliveStop=false;
   }
   function size(){
     var dpr=Math.min(window.devicePixelRatio||1,1.5);
-    AW=window.innerWidth;AH=window.innerHeight;
+    AW=effW();AH=effH();
     cv.width=Math.round(AW*dpr);cv.height=Math.round(AH*dpr);
     actx.setTransform(dpr,0,0,dpr,0,0);
-    var land=AW>=AH,bandY=land?0.545:0.495,i;
+    var bandY=0.545,i;
     trails=[];for(i=0;i<26;i++)trails.push(newTrail(bandY,true));
     glows=[];for(i=0;i<9;i++)glows.push({
-      x:0.06+Math.random()*0.88,y:(land?0.40:0.42)+Math.random()*0.07,
+      x:0.06+Math.random()*0.88,y:0.44+Math.random()*0.06,
       r:26+Math.random()*54,ph:Math.random()*6.28,
       c:Math.random()<0.5?"94,231,255":
         (Math.random()<0.5?"255,110,220":"255,170,60")});
     shimmers=[];for(i=0;i<22;i++)shimmers.push(newShimmer());
   }
   size();
+  window.bootAliveResize=size;
   window.addEventListener("resize",size);
   var last=performance.now(),fpsAcc=0,fpsN=0,fpsT=0;
   function frame(now){
@@ -5996,8 +5711,6 @@ var bootAliveStop=false;
       rg.addColorStop(1,"rgba("+g.c+",0)");
       actx.fillStyle=rg;
       actx.beginPath();actx.arc(g.x*AW,g.y*AH,g.r,0,6.29);actx.fill();}
-    /* hero frames: trails dimmed so they don't cross the car */
-    var trailDim=bootHeroIdx===0?1:0.5;
     for(i=0;i<trails.length;i++){var tr=trails[i];
       tr.x+=tr.v*dt;
       if(tr.x>1.15||tr.x<-0.15)trails[i]=tr=newTrail(tr.y,false);
@@ -6005,7 +5718,7 @@ var bootAliveStop=false;
       var lg=actx.createLinearGradient(x-len,y,x,y);
       lg.addColorStop(0,"rgba("+tr.c+",0)");
       lg.addColorStop(1,"rgba("+tr.c+","+
-        ((night?0.5:0.22)*trailDim).toFixed(3)+")");
+        (night?0.5:0.22).toFixed(3)+")");
       actx.strokeStyle=lg;actx.lineWidth=tr.w;actx.lineCap="round";
       actx.beginPath();actx.moveTo(x-len,y);actx.lineTo(x,y);actx.stroke();}
     for(i=0;i<shimmers.length;i++){var sh=shimmers[i];
@@ -6049,18 +5762,9 @@ function playIgnition(){
     },50);
   }catch(e){}
 }
-(function boot117Init(){
-  bootBgFront=$("bgA");bootBgBack=$("bgB");
-  if(!bootBgFront)return;
-  /* first frame: last-used car hero at night, lineup by day */
-  if(bootMode!=="day"){
-    try{
-      var lastCar=localStorage.getItem("wangan-last-car");
-      for(var i=1;i<BOOT_HEROES.length;i++)
-        if(BOOT_HEROES[i].id===lastCar)bootHeroIdx=i;
-    }catch(e){}
-  }
-  bootShowBg(true);
+(function boot118Init(){
+  if(!$("bgA"))return;
+  bootShowBg();
   /* neon title ignition + subtitle fade */
   var title=$("bootTitle"),sub=$("bootSub");
   if(title){
@@ -6074,8 +5778,7 @@ function playIgnition(){
         8*110+420);
     });
   }
-  bootArmRotation();
-  window.addEventListener("resize",function(){bootShowBg(true);});
+  window.addEventListener("resize",bootShowBg);
 })();
 function bootPlayTap(){
   if(bootGate.started)return;
@@ -6084,8 +5787,6 @@ function bootPlayTap(){
      click-responds-instantly rule) */
   var btn=$("bootStartBtn");
   if(btn)btn.classList.add("pressed");
-  if(bootRotateTimer){clearInterval(bootRotateTimer);
-    bootRotateTimer=null;}
   initAudio();
   playIgnition();
   bootStart();
@@ -7804,7 +7505,6 @@ function pauseRace(silent){
   document.body.classList.add("paused");
   clearInput();
   applyVolumes();updateAudio(0,0,false);
-  updateLandUI();
 }
 function resumeRace(){
   if(!S.paused)return;
@@ -7921,8 +7621,9 @@ function touchHitsCar(sp){
   }catch(err){return true;} /* fallback: old spin-the-car drag */
 }
 renderer.domElement.addEventListener("pointerdown",function(e){
+  if(SHUTTER.active)return; /* tap skips the entry, no drag */
   initAudio();
-  var sp=stagePoint(e);
+  var sp={x:e.clientX,y:e.clientY};
   if(S.mode==="race"){dragX=sp.x;dragY=sp.y;}
   else if(S.mode==="tune"||S.mode==="menu"||S.mode==="lobby"){
     var kind=(S.mode==="tune")?"cam":
@@ -7935,7 +7636,7 @@ renderer.domElement.addEventListener("pointerdown",function(e){
   }
 });
 window.addEventListener("pointermove",function(e){
-  var sp=stagePoint(e);
+  var sp={x:e.clientX,y:e.clientY};
   if(dragX!==null&&S.mode==="race"){
     var dx=sp.x-dragX;
     input.left=dx<-14;input.right=dx>14;
@@ -8298,11 +7999,10 @@ function updateCamera(dt){
   }
   if(S.mode==="menu"||S.mode==="tune"||S.mode==="lobby"){
     var a,radius,height,lookY,lookSide=0;
-    var landscape=effW()>effH();
     if(S.mode==="tune"){
       if(!S.tuneDragged&&!REDUCED)S.tuneAngle+=dt*0.14;
       a=S.tuneAngle;radius=S.tuneRadius;height=S.tuneHeight;
-      if(effW()>=900||(landscape&&effH()<560)){
+      if(effW()>=900||effH()<560){
         lookY=0.55;lookSide=S.tuneCollapsed?0:1.9;
       }else{lookY=S.tuneCollapsed?0.3:-0.95;}
     }else{
@@ -8327,19 +8027,11 @@ function updateCamera(dt){
       var breathe=clamp(1-Math.abs(Math.atan2(
         Math.sin(S.menuOrbit),Math.cos(S.menuOrbit)))/0.6,0,1);
       a=Math.sin(S.menuT*0.16)*0.15*breathe+2.52+S.menuOrbit;
-      /* portrait: pull right back (garage-shell cap below) with a
-         wider FOV (see targetFov) so the whole car + turntable
-         fit with margin on both sides, orbit included;
-         landscape framing unchanged */
-      radius=(landscape?(effH()<560?7.0:8.0)
-        :(effW()<680?10.65:8.0))*S.menuZoom*(swapCamK||1);
+      radius=(effH()<560?7.0:8.0)*S.menuZoom*(swapCamK||1);
       height=S.menuDragged?S.tuneHeight:
-        (landscape&&effH()<560?2.1:
-          (!landscape&&effW()<680?2.1
-            :1.82+Math.sin(S.menuT*0.35)*0.14));
-      lookY=(landscape&&effH()<560)?-0.48:
-        (effW()<680?0.45:0.3);
-      if(landscape&&effH()<560)lookSide=0.85;
+        (effH()<560?2.1:1.82+Math.sin(S.menuT*0.35)*0.14);
+      lookY=effH()<560?-0.48:0.3;
+      if(effH()<560)lookSide=0.85;
     }
     /* stay inside the garage shell (back wall z=11.5): zooming
        out used to push the camera through the wall, framing the
@@ -8357,7 +8049,7 @@ function updateCamera(dt){
     camLook.set(cx+Math.cos(a)*lookSide,
       DECK_Y+lookY+raiseK*0.38,-Math.sin(a)*lookSide+focusZ);
     camera.lookAt(camLook);
-    var targetFov=S.mode==="tune"?(landscape?50:46):(landscape?58:62);
+    var targetFov=S.mode==="tune"?50:58;
     if(Math.abs(camera.fov-targetFov)>0.1){
       camera.fov=lerp(camera.fov,targetFov,dt*3.5);camera.updateProjectionMatrix();
     }
@@ -8372,6 +8064,27 @@ function updateCamera(dt){
        wheels stay readable from every inspection angle */
     sideFill.intensity=0.9;
     sideFill.position.set(camPos.x+14,DECK_Y+30,camPos.z+8);
+    if(SHUTTER.active){
+      /* push-in: closed door full-frame -> through the doorway
+         -> the normal garage framing computed above */
+      var pk=smooth01(clamp((SHUTTER.t-0.35)/1.95,0,1));
+      var q=1-pk;
+      var sx=cx,sy2=DECK_Y+2.45,sz=-18.4;          /* outside door */
+      var mx=cx+1.1,my=DECK_Y+2.25,mz=-9.5;        /* in the doorway */
+      camPos.set(
+        q*q*sx+2*q*pk*mx+pk*pk*tx,
+        q*q*sy2+2*q*pk*my+pk*pk*(DECK_Y+height),
+        q*q*sz+2*q*pk*mz+pk*pk*tz);
+      camera.position.copy(camPos);
+      camLook.set(
+        lerp(cx,camLook.x,pk),
+        lerp(DECK_Y+2.3,camLook.y,pk),
+        lerp(-13.4,camLook.z,pk));
+      camera.lookAt(camLook);
+      /* exterior wash on the closed door, fading as we enter */
+      headGlow.position.set(cx,DECK_Y+3.4,-17.5);
+      headGlow.intensity=30*(1-pk)+8;
+    }
     return;
   }
   sideFill.intensity=0.85;sideFill.position.set(70,34,10);
@@ -8392,7 +8105,7 @@ function updateCamera(dt){
   }
   camLook.set(px+fx*15-(p.yawOff||0)*7-p.steer*0.8,roadY(p.s+15)+1.0,pz+fz*15);
   camera.lookAt(camLook);
-  var raceFov=(effW()>effH()?60:66)+clamp(p.v-45,0,55)*0.16+(p.nitroOn?7:0);
+  var raceFov=60+clamp(p.v-45,0,55)*0.16+(p.nitroOn?7:0);
   if(Math.abs(camera.fov-raceFov)>0.05){
     camera.fov=lerp(camera.fov,raceFov,1-Math.pow(0.001,dt));
     camera.updateProjectionMatrix();
@@ -9981,6 +9694,9 @@ function updateBrakeGlow(){
    dozen merged boxes — cheap). All props merge by material
    into roughly ten draw calls. */
 var garageGroup=null,garageMode=false,garageTurntable=null,garageFans=[];
+/* log120 roller-door entry handles (rebuilt with the garage) */
+var garageDoorFront=null,garageLamps=[],
+  garageSignMat=null;
 /* Rotating display turntable (owner's signature stage): the hero
    car stands on a round platform lettered CVV17 and slowly turns
    for show in the menu / lobby. Dragging spins the platform by
@@ -10693,10 +10409,24 @@ function buildGarage(){
     metalness:0.2,envMapIntensity:0.3,side:THREE.DoubleSide});
   function wall(wd,x,z,ry){
     var m=new THREE.Mesh(new THREE.PlaneGeometry(wd,7),wallMat);
-    m.position.set(x,3.5,z);m.rotation.y=ry;g.add(m);
+    m.position.set(x,3.5,z);m.rotation.y=ry;g.add(m);return m;
   }
   wall(30,0,11.5,Math.PI);        /* back (+z, behind the car) */
-  wall(30,0,-13.5,0);             /* front */
+  /* front wall in segments around a real 8.6x4.9 doorway, so
+     the roller door sits in an actual opening (log120 entry
+     pushes the camera through it). Texture repeats/offsets
+     keep the panel pattern continuous across segments. */
+  function frontSeg(wd,ht,x,y){
+    var tex=wallTex.clone();tex.needsUpdate=true;
+    tex.repeat.set(3*wd/30,ht/7);
+    tex.offset.set((x-wd/2+15)/30*3,(y-ht/2)/7);
+    var mat=wallMat.clone();mat.map=tex;
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(wd,ht),mat);
+    m.position.set(x,y,-13.5);g.add(m);return m;
+  }
+  frontSeg(10.7,7,-9.65,3.5);
+  frontSeg(10.7,7,9.65,3.5);
+  frontSeg(8.6,2.1,0,5.95);
   wall(25,-15,-1,Math.PI/2);      /* left */
   wall(25,15,-1,-Math.PI/2);      /* right */
   /* structural columns + top girt beams: the walls read as a
@@ -10725,8 +10455,12 @@ function buildGarage(){
   });
   [-5.4,0,5.4].forEach(function(x){
     [-6,1.5].forEach(function(z){
-      var strip=new THREE.Mesh(new THREE.BoxGeometry(3.6,0.07,0.5),lampMat);
+      /* own material per strip so the entry transition can
+         switch the rows on one by one */
+      var stripMat=lampMat.clone();
+      var strip=new THREE.Mesh(new THREE.BoxGeometry(3.6,0.07,0.5),stripMat);
       strip.position.set(x,6.55,z);g.add(strip);
+      garageLamps.push({mat:stripMat,z:z});
       bx(struct,3.8,0.1,0.66,x,6.64,z,0x2a3348);
     });
   });
@@ -10745,13 +10479,17 @@ function buildGarage(){
   });
   var door=new THREE.Mesh(new THREE.PlaneGeometry(7.4,4.6),
     new THREE.MeshStandardMaterial({map:doorTex,roughness:0.55,
-      metalness:0.5,envMapIntensity:0.4}));
+      metalness:0.5,envMapIntensity:0.4,side:THREE.DoubleSide}));
   door.position.set(-7.6,2.3,11.42);door.rotation.y=Math.PI;g.add(door);
   bx(struct,7.7,0.24,0.24,-7.6,4.72,11.38,0x232b3e);
   /* matching closed roller door on the front wall */
   var door2=new THREE.Mesh(new THREE.PlaneGeometry(8.6,4.9),
     door.material);
   door2.position.set(0,2.45,-13.42);g.add(door2);
+  garageDoorFront=door2;
+  /* dark apron outside the front door, seen only during the
+     entry push-in */
+  bx(rough,30,0.1,11,0,-0.06,-19,0x141a28);
   bx(struct,8.9,0.26,0.26,0,5.02,-13.36,0x232b3e);
   [-4.45,4.45].forEach(function(x){
     bx(struct,0.26,5.1,0.26,x,2.55,-13.36,0x232b3e);
@@ -10769,8 +10507,10 @@ function buildGarage(){
     c.fillStyle="#ffd23e";c.font="900 italic 40px Arial,sans-serif";
     c.fillText("改 车 房",w/2,h-34);
   });
+  garageSignMat=new THREE.MeshBasicMaterial({map:signTex,
+    toneMapped:false,transparent:true});
   var sign=new THREE.Mesh(new THREE.PlaneGeometry(9.6,1.5),
-    new THREE.MeshBasicMaterial({map:signTex,toneMapped:false}));
+    garageSignMat);
   sign.position.set(-0.5,5.15,11.42);sign.rotation.y=Math.PI;g.add(sign);
   /* wheel rack on the left wall: frame + six wheels */
   var rackX=-13.9;
@@ -11559,7 +11299,8 @@ function disposeGarage(){
     }
   });
   scene.remove(garageGroup);
-  garageGroup=null;
+  garageGroup=null;garageDoorFront=null;
+  garageLamps=[];garageSignMat=null;
 }
 function setWorldVisible(on){
   /* trackProps + skyObjs included: the city dressing builds on
@@ -12670,6 +12411,7 @@ function frame(now){
           w.userData.spin.rotation.x-=t.speed/t.mesh.userData.wheelR*dt;});
       });
       if(!garageMode&&S.mode!=="open")recycleWorld(S.p.s);
+      updateShutter(dt);
       updateCamera(dt);
       if(S.mode!=="menu"&&S.mode!=="tune"&&S.mode!=="lobby"&&
          S.mode!=="open")updateHud();
@@ -12701,7 +12443,9 @@ window.__shuto={S:S,traffic:traffic,renderer:renderer,scene:scene,
   buildSceneryExtras:buildSceneryExtras,
   requestCarSwitch:requestCarSwitch,bootGate:bootGate,
   swapState:function(){return {active:!!swapAnim,camK:swapCamK,
-    bootActive:bootGate.active};}}; /* harness/debug handle */
+    bootActive:bootGate.active};},
+  shutter:SHUTTER,endShutterEntry:endShutterEntry,
+  startShutterEntry:startShutterEntry}; /* harness/debug handle */
 applyQuality(); /* 高清 tier is the default */
 setGarageMode(true); /* open in the garage */
 setTimeout(function(){requestAnimationFrame(frame);},0);
