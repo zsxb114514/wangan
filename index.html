@@ -11,7 +11,7 @@
      six cars start in parallel from JS — preloading all seven
      held the window load event hostage) -->
 <link rel="preload" as="script" href="assets/three.min.js">
-<!-- build log115 meshopt quant player cars 2026-12-18 -->
+<!-- build log116 engine sound retune 2026-12-18 (log115 meshopt quant player cars) -->
 <link rel="preload" as="fetch" crossorigin type="model/gltf-binary" href="assets/rx7_bn_m1.glb">
 <title>WANGAN無限 · 七辆跑车决战</title>
 <style>
@@ -4792,59 +4792,17 @@ function thud(vol){
    rival voice uses the rival car's engine, attenuated by the gap,
    without BOV/pops. No BGM: engine, wind and sfx only. */
 var ENGINE_VOICES={
-  /* 13B rotary: thin, screaming, brappy idle, loud BOV + pops */
-  rx7:{label:"13B 转子",idle:95,red:640,curve:1.35,
-    waves:["sine","sawtooth","sawtooth","square","sawtooth","sawtooth"],
-    ratios:[0.5,1,2.0,3.01,4.02,1.006],
-    gains:[0.22,0.5,0.44,0.24,0.14,0.3],
-    filt:900,filtRange:5600,q:2.2,noise:0.5,noiseF:2600,level:0.082,
-    turbo:0.85,bov:0.9,pop:0.85,lope:0.9,drive:1.5,intake:0.3},
-  /* VR38 V6 twin-turbo: deep sub, smooth, muted BOV */
-  gtr:{label:"VR38 V6 双涡轮",idle:52,red:305,curve:1.1,
-    waves:["sine","sawtooth","square","sawtooth","sawtooth","sawtooth"],
-    ratios:[0.5,1,2.0,3.0,4.0,1.004],
-    gains:[0.55,0.62,0.3,0.16,0.07,0.22],
-    filt:420,filtRange:2300,q:1.1,noise:0.34,noiseF:3400,level:0.105,
-    turbo:0.8,bov:0.35,pop:0.25,lope:0.35,drive:1.15,intake:0.25},
-  /* RB26 straight-six: metallic rasp, prominent turbo + BOV */
-  r34:{label:"RB26 直六",idle:58,red:365,curve:1.18,
-    waves:["sine","sawtooth","sawtooth","square","sawtooth","sawtooth"],
-    ratios:[0.5,1,2.0,3.0,4.98,1.005],
-    gains:[0.4,0.6,0.38,0.28,0.13,0.26],
-    filt:560,filtRange:3500,q:1.8,noise:0.26,noiseF:1900,level:0.1,
-    turbo:0.85,bov:0.85,pop:0.55,lope:0.5,drive:1.35,intake:0.3},
-  /* B58 straight-six turbo: rounder, burbly overrun */
-  supra:{label:"B58 直六涡轮",idle:54,red:325,curve:1.12,
-    waves:["sine","sawtooth","square","sawtooth","sawtooth","sawtooth"],
-    ratios:[0.5,1,2.0,2.99,4.01,1.004],
-    gains:[0.48,0.6,0.3,0.2,0.09,0.22],
-    filt:460,filtRange:2600,q:1.3,noise:0.3,noiseF:2800,level:0.1,
-    turbo:0.75,bov:0.6,pop:0.65,lope:0.4,drive:1.25,intake:0.3},
-  /* flat-six twin-turbo: strong detuned burble + lope, muted BOV */
-  p911:{label:"水平对置六缸",idle:50,red:340,curve:1.15,
-    waves:["sine","sawtooth","sawtooth","square","sawtooth","sawtooth"],
-    ratios:[0.5,1,2.0,2.5,4.02,1.009],
-    gains:[0.56,0.55,0.26,0.18,0.08,0.42],
-    filt:480,filtRange:2800,q:1.5,noise:0.22,noiseF:1500,level:0.105,
-    turbo:0.65,bov:0.3,pop:0.45,lope:0.85,drive:1.2,intake:0.2},
-  /* C30 V6 NA: intake hiss, VTEC harmonic kick past ~60% revs */
-  nsx:{label:"C30 V6",idle:60,red:400,curve:1.28,
-    waves:["sine","sawtooth","square","sawtooth","sawtooth","sawtooth"],
-    ratios:[0.5,1,2.0,3.02,5.03,1.004],
-    gains:[0.36,0.58,0.32,0.26,0.12,0.2],
-    filt:640,filtRange:4200,q:2.0,noise:0.28,noiseF:2200,level:0.095,
-    turbo:0,bov:0,pop:0.35,lope:0.3,drive:1.3,intake:0.55,vtec:1},
-  /* 5.2 V10 NA: 1.5-ratio firing harmonic, hardest scream */
-  huracan:{label:"5.2 V10",idle:72,red:560,curve:1.3,
-    waves:["sine","sawtooth","sawtooth","sawtooth","square","sawtooth"],
-    ratios:[0.5,1,1.5,2.0,3.01,1.005],
-    gains:[0.34,0.55,0.36,0.32,0.18,0.28],
-    filt:820,filtRange:6000,q:2.4,noise:0.38,noiseF:3000,level:0.095,
-    turbo:0,bov:0,pop:0.7,lope:0.45,drive:1.45,intake:0.5}
+  rx7:{"label": "13B 转子", "idle": 95, "red": 640, "curve": 1.35, "waves": ["sine", "sawtooth", "triangle", "triangle", "sine", "sawtooth"], "ratios": [0.5, 1, 2, 3.01, 4.02, 1.006], "gains": [0.34, 0.58, 0.34, 0.203, 0.105, 0.22], "filt": 780, "filtRange": 4650, "q": 0.9, "noise": 0.3, "noiseF": 1700, "level": 0.12, "turbo": 0.7, "bov": 0.75, "pop": 0.8, "lope": 0.9, "drive": 1.05, "intake": 0.22},
+  gtr:{"label": "VR38 V6 双涡轮", "idle": 52, "red": 305, "curve": 1.1, "waves": ["sine", "sawtooth", "triangle", "triangle", "sine", "sawtooth"], "ratios": [0.5, 1, 2, 3, 4, 1.004], "gains": [0.62, 0.66, 0.24, 0.135, 0.06, 0.18], "filt": 460, "filtRange": 2325, "q": 0.8, "noise": 0.22, "noiseF": 2200, "level": 0.118, "turbo": 0.65, "bov": 0.3, "pop": 0.25, "lope": 0.35, "drive": 0.9, "intake": 0.18},
+  r34:{"label": "RB26 直六", "idle": 58, "red": 365, "curve": 1.18, "waves": ["sine", "sawtooth", "triangle", "triangle", "sine", "sawtooth"], "ratios": [0.5, 1, 2, 3, 4.98, 1.005], "gains": [0.46, 0.64, 0.3, 0.216, 0.09, 0.2], "filt": 560, "filtRange": 3255, "q": 1, "noise": 0.18, "noiseF": 1400, "level": 0.138, "turbo": 0.7, "bov": 0.7, "pop": 0.5, "lope": 0.5, "drive": 1, "intake": 0.22},
+  supra:{"label": "B58 直六涡轮", "idle": 54, "red": 325, "curve": 1.12, "waves": ["sine", "sawtooth", "triangle", "triangle", "sine", "sawtooth"], "ratios": [0.5, 1, 2, 2.99, 4.01, 1.004], "gains": [0.54, 0.64, 0.24, 0.162, 0.075, 0.18], "filt": 500, "filtRange": 2635, "q": 0.9, "noise": 0.2, "noiseF": 1900, "level": 0.113, "turbo": 0.62, "bov": 0.5, "pop": 0.6, "lope": 0.4, "drive": 0.95, "intake": 0.22},
+  p911:{"label": "水平对置六缸", "idle": 50, "red": 340, "curve": 1.15, "waves": ["sine", "sawtooth", "triangle", "triangle", "sine", "sawtooth"], "ratios": [0.5, 1, 2, 2.5, 4.02, 1.009], "gains": [0.62, 0.58, 0.2, 0.149, 0.06, 0.34], "filt": 500, "filtRange": 2790, "q": 0.9, "noise": 0.15, "noiseF": 1100, "level": 0.126, "turbo": 0.55, "bov": 0.25, "pop": 0.45, "lope": 0.85, "drive": 0.92, "intake": 0.15},
+  nsx:{"label": "C30 V6", "idle": 60, "red": 400, "curve": 1.28, "waves": ["sine", "sawtooth", "triangle", "triangle", "sine", "sawtooth"], "ratios": [0.5, 1, 2, 3.02, 5.03, 1.004], "gains": [0.42, 0.62, 0.26, 0.203, 0.09, 0.16], "filt": 640, "filtRange": 4030, "q": 1.1, "noise": 0.19, "noiseF": 1600, "level": 0.12, "turbo": 0, "bov": 0, "pop": 0.35, "lope": 0.3, "drive": 1, "intake": 0.38, "vtec": 1},
+  huracan:{"label": "5.2 V10", "idle": 72, "red": 560, "curve": 1.3, "waves": ["sine", "sawtooth", "triangle", "triangle", "sine", "sawtooth"], "ratios": [0.5, 1, 1.5, 2, 3.01, 1.005], "gains": [0.42, 0.6, 0.3, 0.297, 0.135, 0.22], "filt": 760, "filtRange": 5270, "q": 1.1, "noise": 0.24, "noiseF": 2000, "level": 0.124, "turbo": 0, "bov": 0, "pop": 0.7, "lope": 0.45, "drive": 1.05, "intake": 0.35},
 };
 var ENGINE_CURVE=(function(){
-  var c=new Float32Array(1024),norm=Math.tanh(1.6);
-  for(var i=0;i<1024;i++)c[i]=Math.tanh(1.6*(i/512-1))/norm;
+  var c=new Float32Array(1024),norm=Math.tanh(1.15);
+  for(var i=0;i<1024;i++)c[i]=Math.tanh(1.15*(i/512-1))/norm;
   return c;
 })();
 function makeEngineVoice(){
@@ -4855,9 +4813,10 @@ function makeEngineVoice(){
   v.shaper=AC.createWaveShaper();
   v.shaper.curve=ENGINE_CURVE;v.shaper.oversample="2x";
   v.filter=AC.createBiquadFilter();v.filter.type="lowpass";
+  v.filter2=AC.createBiquadFilter();v.filter2.type="lowpass";
   v.gain=AC.createGain();v.gain.gain.value=0;
   v.mix.connect(v.drive);v.drive.connect(v.shaper);
-  v.shaper.connect(v.filter);v.filter.connect(v.gain);
+  v.shaper.connect(v.filter);v.filter.connect(v.filter2);v.filter2.connect(v.gain);
   v.gain.connect(sfxGain);
   for(var i=0;i<6;i++){
     var o=AC.createOscillator(),g=AC.createGain();
@@ -4892,6 +4851,7 @@ function setEngineVoice(v,id){
   v.id=id;v.params=ENGINE_VOICES[id];v.boost=0;
   for(var i=0;i<6;i++)v.oscs[i].type=v.params.waves[i];
   v.filter.Q.setTargetAtTime(v.params.q,AC.currentTime,0.05);
+  v.filter2.Q.setTargetAtTime(v.params.q,AC.currentTime,0.05);
 }
 /* one-shot blow-off: filtered noise sweep down */
 function playBov(amount){
@@ -4899,12 +4859,12 @@ function playBov(amount){
   var t=AC.currentTime;
   var src=AC.createBufferSource();src.buffer=noiseBuf;
   src.playbackRate.value=1.3;
-  var f=AC.createBiquadFilter();f.type="bandpass";f.Q.value=2.2;
-  f.frequency.setValueAtTime(5200,t);
-  f.frequency.exponentialRampToValueAtTime(1300,t+0.16);
+  var f=AC.createBiquadFilter();f.type="bandpass";f.Q.value=1.6;
+  f.frequency.setValueAtTime(3800,t);
+  f.frequency.exponentialRampToValueAtTime(1100,t+0.16);
   var g=AC.createGain();
   g.gain.setValueAtTime(0.0001,t);
-  g.gain.exponentialRampToValueAtTime(0.13*amount,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.08*amount,t+0.02);
   g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
   src.connect(f);f.connect(g);g.connect(sfxGain);
   src.start(t);src.stop(t+0.26);
@@ -4950,41 +4910,42 @@ function driveEngineVoice(v,rpm01,level,thr,dt,isPlayer){
     v.oscs[i].frequency.setTargetAtTime(f*pr.ratios[i],t,0.025);
   /* harmonic balance: sub thick at low revs, top harmonics
      bloom with revs + throttle (low thick, high sharp) */
-  var bright=0.35+0.65*load;
-  var scales=[1.2-r*0.75,1,
-    (0.55+0.65*r)*bright+0.25,
-    (0.3+r*r)*bright+0.15,
-    (0.18+1.25*r*r*r)*bright+0.1,0.85];
+  var bright=0.5+0.5*load;
+  var scales=[1.25-r*0.35,1,
+    (0.65+0.4*r)*bright+0.2,
+    (0.32+0.5*r*r)*bright+0.12,
+    (0.15+0.55*r*r*r)*bright+0.07,0.8];
   if(pr.vtec){
     var vk=clamp((r-0.6)/0.08,0,1);
-    scales[3]*=1+0.5*vk;scales[4]*=1+0.7*vk;
+    scales[3]*=1+0.35*vk;scales[4]*=1+0.45*vk;
   }
   for(var j=0;j<6;j++)
     v.oscGains[j].gain.setTargetAtTime(
       pr.gains[j]*scales[j],t,0.05);
   v.drive.gain.setTargetAtTime(
-    pr.drive*(0.75+0.55*load+0.35*r),t,0.06);
-  v.filter.frequency.setTargetAtTime(
-    pr.filt+Math.pow(r,1.35)*pr.filtRange*(0.3+0.7*load),t,0.05);
+    pr.drive*(0.7+0.35*load+0.2*r),t,0.06);
+  var cutoff=pr.filt+Math.pow(r,1.35)*pr.filtRange*(0.3+0.7*load);
+  v.filter.frequency.setTargetAtTime(cutoff,t,0.05);
+  v.filter2.frequency.setTargetAtTime(cutoff,t,0.05);
   v.noiseFilter.frequency.setTargetAtTime(
-    pr.noiseF*(0.6+r*0.9),t,0.06);
+    pr.noiseF*(0.5+r*0.65),t,0.06);
   v.noiseGain.gain.setTargetAtTime(
-    level*pr.noise*(0.12+0.88*load)*(0.3+0.7*r),t,0.06);
+    level*pr.noise*(0.1+0.9*load)*(0.25+0.75*r),t,0.06);
   /* boost with spool lag; whistle pitch tracks boost */
   var boostTgt=pr.turbo*load*clamp((r-0.25)/0.55,0,1);
   var bTau=boostTgt>v.boost?0.38:0.14;
   v.boost+=(boostTgt-v.boost)*(1-Math.exp(-dt/bTau));
   if(pr.turbo>0){
-    v.turboFilter.Q.setTargetAtTime(8,t,0.1);
+    v.turboFilter.Q.setTargetAtTime(5,t,0.1);
     v.turboFilter.frequency.setTargetAtTime(
-      1500+v.boost*4600,t,0.05);
+      1200+v.boost*2600,t,0.05);
     v.turboGain.gain.setTargetAtTime(
-      level*0.05*v.boost*(0.4+0.6*r),t,0.05);
+      level*0.022*v.boost*(0.4+0.6*r),t,0.05);
   }else{
-    v.turboFilter.Q.setTargetAtTime(1.1,t,0.1);
-    v.turboFilter.frequency.setTargetAtTime(800+r*2800,t,0.06);
+    v.turboFilter.Q.setTargetAtTime(1.0,t,0.1);
+    v.turboFilter.frequency.setTargetAtTime(650+r*1750,t,0.06);
     v.turboGain.gain.setTargetAtTime(
-      level*0.06*pr.intake*load*r,t,0.06);
+      level*0.032*pr.intake*load*r,t,0.06);
   }
   v.gain.gain.setTargetAtTime(
     level*pr.level*(0.32+0.85*load)*(0.55+r*0.65),t,0.07);
