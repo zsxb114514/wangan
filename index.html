@@ -11,7 +11,8 @@
      six cars start in parallel from JS — preloading all seven
      held the window load event hostage) -->
 <link rel="preload" as="script" href="assets/three.min.js">
-<link rel="preload" as="fetch" crossorigin type="model/gltf-binary" href="assets/rx7_bn_raw_v7.glb">
+<!-- build log115 meshopt quant player cars 2026-12-18 -->
+<link rel="preload" as="fetch" crossorigin type="model/gltf-binary" href="assets/rx7_bn_m1.glb">
 <title>WANGAN無限 · 七辆跑车决战</title>
 <style>
   :root{
@@ -4681,6 +4682,7 @@ function startNpcLoads(onDone){
     dl.preload();
     sharedGltfLoader=new THREE.GLTFLoader();
     sharedGltfLoader.setDRACOLoader(dl);
+    if(THREE.MeshoptDecoder)sharedGltfLoader.setMeshoptDecoder(THREE.MeshoptDecoder);
   }
   while(npcLoadQueue.length&&npcInFlight<3){
     (function(id){
@@ -5236,7 +5238,8 @@ var REAL_MODELS={
      650,196 tris, no decimation, no splitting wheels or
      materials (wheels ship merged by material, so they cannot
      spin — reported, left as shipped). Colour multipliers
-     only, size normalisation, grounding, Draco; source
+     only, size normalisation, grounding, Meshopt quant
+     (log 115, was Draco; triangles unchanged); source
      textures above 1024px capped at 1024 (the 4096px
      livery/window/sticker maps alone were 29MB lossless —
      geometry untouched). Front faces -Z. Textures re-encoded
@@ -5244,20 +5247,21 @@ var REAL_MODELS={
      the lossless-WebP decode path left this car's textured
      paint/spoiler/glass white on desktop browsers while the
      untextured parts rendered fine. New filename, no cache. */
-  gtr:{url:"assets/gtr_gt_v2_raw_v2.glb",hood:false,raw:true,frontNegZ:true,bytes:5449996},
+  gtr:{url:"assets/gtr_gt_v2_m1.glb",hood:false,raw:true,frontNegZ:true,bytes:8877980},
   /* Five replacement models (2026-12-17), all RAW imports
      under the same owner rule as the RX-7 / GT-R: complete
      original models, no decimation, no splitting wheels or
      materials; colour multipliers only (white paint / black
      rims / pure-black tyres by default), size normalisation,
-     grounding, Draco + lossless WebP. New filenames, no cache.
+     grounding, Meshopt quant + lossless WebP (log 115).
+     New filenames, no cache.
      R34 62,468 tris; Supra 225,135; 911 Turbo S
      992 449,204 (heavy — frame-rate risk on phones);
      NSX NA1 100,362; Huracan Performante
      101,075. R34 and Huracan ship their wheels merged with the
      body / combined into one node, so those wheels cannot spin
      without splitting — reported, left as shipped. */
-  r34:{url:"assets/r34_raw_v2.glb",hood:false,raw:true,bytes:3360680},
+  r34:{url:"assets/r34_m1.glb",hood:false,raw:true,bytes:3814588},
   /* BN Sports BLS widebody FD (user-supplied CSR2 conversion, fan
      non-commercial) imported RAW per owner instruction: the
      complete original model, 244,822 tris, original textures,
@@ -5267,11 +5271,11 @@ var REAL_MODELS={
      rims, window glass; tyres forced black rubber), size
      normalised to spec length and grounded (attachRawModel).
      New filename, no stale cache. */
-  rx7:{url:"assets/rx7_bn_raw_v7.glb",hood:false,raw:true,bytes:2744976},
-  supra:{url:"assets/supra_raw_v2.glb",hood:false,raw:true,bytes:3888440},
-  p911:{url:"assets/p911_raw_v2.glb",hood:false,raw:true,bytes:2975480},
-  nsx:{url:"assets/nsx_raw_v2.glb",hood:false,raw:true,bytes:4214204},
-  huracan:{url:"assets/huracan_perf_raw_v1.glb",hood:false,raw:true,bytes:2862348}
+  rx7:{url:"assets/rx7_bn_m1.glb",hood:false,raw:true,bytes:4014776},
+  supra:{url:"assets/supra_m1.glb",hood:false,raw:true,bytes:5261916},
+  p911:{url:"assets/p911_m1.glb",hood:false,raw:true,bytes:5572884},
+  nsx:{url:"assets/nsx_m1.glb",hood:false,raw:true,bytes:4391592},
+  huracan:{url:"assets/huracan_perf_m1.glb",hood:false,raw:true,bytes:3850996}
 };
 var realTemplates={},realLoadTries={},realLoadInFlight={},
     realLoadQueue=[],realLoadFailed={},sharedGltfLoader=null;
@@ -5328,6 +5332,10 @@ function loadRealModel(id,fromQueue){
     dracoLoader.preload();
     sharedGltfLoader=new THREE.GLTFLoader();
     sharedGltfLoader.setDRACOLoader(dracoLoader);
+    /* log 115: player cars ship Meshopt quant (decode ~10x faster
+       than Draco, triangles unchanged); Draco stays for the Miami
+       map and NPC cars, both decoders coexist on one loader */
+    if(THREE.MeshoptDecoder)sharedGltfLoader.setMeshoptDecoder(THREE.MeshoptDecoder);
   }
   realLoadInFlight[id]=1;
   bootCarState(id,"loading");
@@ -11523,6 +11531,7 @@ function buildOpenCity(){
     var dl=new THREE.DRACOLoader();
     dl.setDecoderPath("assets/draco/");
     sharedGltfLoader.setDRACOLoader(dl);
+    if(THREE.MeshoptDecoder)sharedGltfLoader.setMeshoptDecoder(THREE.MeshoptDecoder);
   }
   /* v2: textures re-encoded WebP -> JPEG (same 512px pixels);
      the WebP decode path left some buildings white on desktop */
@@ -12490,7 +12499,17 @@ setTimeout(function(){requestAnimationFrame(frame);},0);
     s.onload=function(){
       var d=document.createElement("script");
       d.src="assets/DRACOLoader.js";
-      d.onload=function(){bootGame();};
+      d.onload=function(){
+        var m=document.createElement("script");
+        m.src="assets/meshopt_decoder.js";
+        m.onload=function(){bootGame();};
+        m.onerror=function(){
+          tries++;
+          if(tries<3)setTimeout(loadEngine,800*tries);
+          else bootGame(); /* player cars retry via loadRealModel */
+        };
+        document.body.appendChild(m);
+      };
       d.onerror=function(){
         tries++;
         if(tries<3)setTimeout(loadEngine,800*tries);
