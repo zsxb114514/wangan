@@ -472,8 +472,12 @@
   #landBtn:active{transform:skewX(-8deg) translateY(3px);box-shadow:0 2px 0 #7a2b00}
   /* unified in-game landscape toggle: icon only, small
      semi-transparent corner button, same phone glyph as start */
-  #landFab{position:absolute;z-index:12;right:12px;
-    top:calc(58px + env(safe-area-inset-top,0px));
+  /* sits in the quality button's row, just left of it — never
+     over the car-switch arrows (the old below-quality spot
+     collided with the next-car arrow in forced landscape,
+     where the portrait safe-area inset pushed it down) */
+  #landFab{position:absolute;z-index:12;right:76px;
+    top:calc(14px + env(safe-area-inset-top,0px));
     width:46px;height:34px;padding:0;cursor:pointer;
     display:flex;align-items:center;justify-content:center;
     transform:skewX(-8deg);color:#dff2ff;
@@ -481,7 +485,26 @@
     border:1.5px solid rgba(53,224,255,.55);
     box-shadow:0 4px 14px rgba(0,0,0,.4)}
   #landFab:active{transform:skewX(-8deg) translateY(2px)}
-  body.force-land #landFab{right:36px;top:calc(58px + env(safe-area-inset-top,0px))}
+  body.force-land #landFab{right:100px;top:10px}
+  body[data-mode="tune"] #landFab{top:calc(66px + env(safe-area-inset-top,0px))}
+  body.land[data-mode="tune"] #landFab{top:auto;right:auto;left:76px;
+    bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.force-land[data-mode="tune"] #landFab{top:auto;right:auto;left:100px;bottom:12px}
+  /* in race/open the quality bar hides and the pause button owns
+     the top-right: sit under it, clear of the tug-of-war bar */
+  body.racing #landFab,body.open #landFab{
+    right:12px;top:calc(58px + env(safe-area-inset-top,0px))}
+  body.force-land.racing #landFab,body.force-land.open #landFab{
+    right:36px;top:58px}
+  @media (min-width:900px){
+    #landFab{top:calc(16px + env(safe-area-inset-top,0px));right:80px}
+    body[data-mode="tune"] #landFab{top:calc(16px + env(safe-area-inset-top,0px));right:528px}
+  }
+  @media (max-width:899px) and (orientation:portrait){
+    body:not(.land) #landFab{top:calc(8px + env(safe-area-inset-top,0px));right:68px}
+    body:not(.land)[data-mode="tune"] #landFab{top:auto;right:68px;
+      bottom:calc(min(58dvh,600px) + 10px)}
+  }
   #landBtn .landIcon{display:inline-block;margin-right:4px;font-style:normal}
   body.land #landBar{margin:0;padding:0;
     right:calc(12px + env(safe-area-inset-right,0px));left:auto;
@@ -1375,6 +1398,56 @@ var sideFill=new THREE.DirectionalLight(0xa8bfd8,0.85);
 sideFill.position.set(70,34,10);scene.add(sideFill);
 var headGlow=new THREE.PointLight(0xcfe6ff,50,56,1.7);scene.add(headGlow);
 var underLight=new THREE.PointLight(0x1a6bff,0,5,2.4);scene.add(underLight);
+/* ---- hyper-real night lighting rig (quality-scaled in
+   applyQuality): twin neon bounce lights wash the paint sides
+   with passing sign colours, and twin headlight spotlights
+   throw a real beam pool on the wet road ahead. Positions
+   follow the hero car in garage / race / open city via
+   updateCarLights(). 流畅 keeps both at low intensity (core
+   look, no frame drop); 超清 opens them up. ---- */
+var LIGHT_K={neon:16,spot:130};
+var neonL=new THREE.PointLight(0x22d8ff,16,26,1.8);scene.add(neonL);
+var neonR=new THREE.PointLight(0xff3ce0,16,26,1.8);scene.add(neonR);
+var headSpotL=new THREE.SpotLight(0xd8ecff,0,55,0.44,0.65,1.55);
+var headSpotR=new THREE.SpotLight(0xd8ecff,0,55,0.44,0.65,1.55);
+scene.add(headSpotL);scene.add(headSpotL.target);
+scene.add(headSpotR);scene.add(headSpotR.target);
+/* software rasterisers (audit capture) skip the extra rig —
+   four more lights in every shader stalls them for minutes;
+   real GPUs keep the full look */
+if(SOFTWARE_GL)neonL.visible=neonR.visible=
+  headSpotL.visible=headSpotR.visible=false;
+var NEON_PALETTE=[0x22d8ff,0xff3ce0,0xffb300,0x2f6bff,0x3dff7a,0xff5a3c]
+  .map(function(h){return new THREE.Color(h);});
+function neonColorAt(dist,off,out){
+  var t=((dist*0.008+off)%NEON_PALETTE.length+NEON_PALETTE.length)%
+    NEON_PALETTE.length;
+  var i=Math.floor(t),f=t-i;
+  out.copy(NEON_PALETTE[i]).lerp(
+    NEON_PALETTE[(i+1)%NEON_PALETTE.length],f*f*(3-2*f));
+  return out;
+}
+function updateCarLights(x,y,z,fx,fz,dist,spotOn){
+  var rx=-fz,rz=fx; /* right vector */
+  neonL.position.set(x-rx*6.5,y+2.3,z-rz*6.5);
+  neonR.position.set(x+rx*6.5,y+2.3,z+rz*6.5);
+  neonColorAt(dist,0,neonL.color);
+  neonColorAt(dist,2.5,neonR.color);
+  neonL.intensity=neonR.intensity=LIGHT_K.neon*(spotOn?1:0.55);
+  var spec=(typeof S!=="undefined"&&typeof CARS!=="undefined"&&
+    CARS[S.choice])||{};
+  var hx=spec.headX||0.58,hy=spec.headY||0.6;
+  var inten=spotOn?LIGHT_K.spot:0;
+  headSpotL.intensity=headSpotR.intensity=inten;
+  if(inten>0){
+    headSpotL.position.set(x+fx*2.1-rx*hx,y+hy,z+fz*2.1-rz*hx);
+    headSpotR.position.set(x+fx*2.1+rx*hx,y+hy,z+fz*2.1+rz*hx);
+    headSpotL.target.position.set(x+fx*21-rx*hx*2.2,y-0.25,
+      z+fz*21-rz*hx*2.2);
+    headSpotR.target.position.set(x+fx*21+rx*hx*2.2,y-0.25,
+      z+fz*21+rz*hx*2.2);
+  }
+}
 
 function resize(){
   syncLand();
@@ -1419,15 +1492,28 @@ var ENV_TEX=null;
     var rnd=function(n){var x=Math.sin(seed*127.1+n*311.7)*43758.5453;return x-Math.floor(x);};
     for(var i=0;i<55;i++){
       var lx=rnd(i)*512,ly=252+rnd(i+200)*88;
-      c.fillStyle=rnd(i+400)<0.6?"rgba(255,224,170,.4)":"rgba(190,225,255,.4)";
+      c.fillStyle=rnd(i+400)<0.6?"rgba(255,224,170,.75)":"rgba(190,225,255,.75)";
       c.beginPath();c.arc(lx,ly,1.4+rnd(i+600)*2.4,0,7);c.fill();
+    }
+    /* bright sign blocks + their wet-ground streak reflections */
+    for(var j=0;j<9;j++){
+      var sx2=rnd(j+900)*470,sy2=196+rnd(j+1000)*52,
+        sw=16+rnd(j+1100)*38,sh=10+rnd(j+1200)*26;
+      var cols=["rgba(60,220,255,.5)","rgba(255,80,210,.42)",
+        "rgba(255,190,90,.5)","rgba(150,255,190,.36)",
+        "rgba(220,235,255,.55)"];
+      c.fillStyle=cols[j%cols.length];c.fillRect(sx2,sy2,sw,sh);
+      var wg=c.createLinearGradient(0,345,0,512);
+      wg.addColorStop(0,cols[j%cols.length]);
+      wg.addColorStop(1,"rgba(0,0,0,0)");
+      c.fillStyle=wg;c.fillRect(sx2+sw*0.18,345,sw*0.64,167);
     }
     return cv;
   }
   var neon=[
-    [24,44,"rgba(120,200,225,.2)",120,260],[86,24,"rgba(255,220,170,.24)",150,220],
-    [140,58,"rgba(220,130,175,.14)",105,290],[214,22,"rgba(215,232,245,.3)",140,230],
-    [262,40,"rgba(120,165,220,.2)",125,255],[330,26,"rgba(240,180,110,.22)",155,215],
+    [24,44,"rgba(120,220,255,.42)",120,260],[86,24,"rgba(255,220,170,.45)",150,220],
+    [140,58,"rgba(255,110,205,.34)",105,290],[214,22,"rgba(225,240,255,.55)",140,230],
+    [262,40,"rgba(110,180,255,.4)",125,255],[330,26,"rgba(255,180,95,.42)",155,215],
     [386,50,"rgba(140,220,200,.13)",115,275],[456,24,"rgba(235,150,140,.16)",145,235]];
   var side=function(seed){return face("#0d1626","#090f1c",neon,seed);};
   var top=face("#08122c","#10204a",[
@@ -2037,7 +2123,7 @@ var SEG_LEN=25,SEG_N=15,segments=[];
      road surface itself glistens under lamps and signs */
   function roadMat(tex){
     return new THREE.MeshStandardMaterial({map:tex,color:0xaab4c4,
-      roughness:0.52,metalness:0.04,envMap:ENV_TEX,envMapIntensity:0.42});
+      roughness:0.32,metalness:0.08,envMap:ENV_TEX,envMapIntensity:0.9});
   }
   var roadMatVia=roadMat(roadTex),roadMatStreet=roadMat(streetTex);
   function roadPlane(mat){
@@ -2054,7 +2140,7 @@ var SEG_LEN=25,SEG_N=15,segments=[];
   groundMat.map=cityFloorTex.clone();
   groundMat.map.repeat.set(9,1);groundMat.map.needsUpdate=true;
   var streetGroundMat=new THREE.MeshBasicMaterial({color:0x10131a});
-  var pavementMat=new THREE.MeshStandardMaterial({map:sidewalkTex,roughness:0.88,metalness:0.02,envMap:ENV_TEX,envMapIntensity:0.25});
+  var pavementMat=new THREE.MeshStandardMaterial({map:sidewalkTex,roughness:0.58,metalness:0.04,envMap:ENV_TEX,envMapIntensity:0.5});
   pavementMat.map=sidewalkTex.clone();
   pavementMat.map.repeat.set(1,5);pavementMat.map.needsUpdate=true;
   var canopyMat=new THREE.MeshStandardMaterial({color:0x14351f,roughness:1,
@@ -5298,6 +5384,44 @@ function attachRawModel(car,id){
       }
       if("specularIntensity" in c&&c.specularIntensity>0.45)
         c.specularIntensity=0.45;
+      /* specularColor above 1 (RX-7 ships [2,2,2] on every
+         material) blows black trim / carbon / grilles out to
+         white mirror patches under the garage spotlights —
+         cap it at white; paint already gets plain white in
+         tame(), this covers the unclassified trim */
+      if(c.specularColor){
+        c.specularColor.r=Math.min(c.specularColor.r,1);
+        c.specularColor.g=Math.min(c.specularColor.g,1);
+        c.specularColor.b=Math.min(c.specularColor.b,1);
+      }
+    }
+    if(!bucket){
+      /* Non-paint protection (recolour white-patch fix): only
+         the paint bucket ever takes the chosen colour, and
+         trim must keep its shipped look instead of washing
+         white. Unclassified materials (black trim, carbon,
+         grilles, badges, interior) get restrained env
+         reflection, and glossy near-black untextured trim
+         also caps metalness — black + high metal + env map
+         reads as light grey/white patches, worst against a
+         freshly recoloured body. Chrome/mirror (bright base)
+         and brake discs (rough) are untouched. */
+      c.envMapIntensity=Math.min(c.envMapIntensity||0.55,0.4);
+      var lum=c.color?0.2126*c.color.r+0.7152*c.color.g+
+        0.0722*c.color.b:1;
+      if(!c.map&&lum<0.25){
+        c.envMapIntensity=Math.min(c.envMapIntensity,0.32);
+        if(c.roughness<0.35&&c.metalness>0.35)c.metalness=0.35;
+        if("specularIntensity" in c&&c.specularIntensity>0.35)
+          c.specularIntensity=0.35;
+      }
+      /* untextured light-grey trim shipped mirror-smooth
+         (R34/NSX grey panels, GT-R grille shell) reads as a
+         solid white patch; satin it slightly. Real chrome
+         and mirror glass keep their finish. */
+      if(!c.map&&lum>0.45&&c.roughness<0.2&&
+         !/chrome|mirror/i.test(mn))
+        c.roughness=0.25;
     }
     [c.map,c.normalMap,c.roughnessMap,c.metalnessMap,c.emissiveMap]
       .forEach(function(t){if(t)t.anisotropy=MAX_ANISO;});
@@ -5739,13 +5863,13 @@ function syncRealModel(car,cfg){
          washed to white on desktop GPUs */
       var texK=m.map?0.55:1;
       if(cfg.finish==="matte"){
-        m.roughness=0.55;m.metalness=0.02;m.envMapIntensity=0.4*texK;
+        m.roughness=0.5;m.metalness=0.02;m.envMapIntensity=0.6*texK;
         if("clearcoat" in m){m.clearcoat=0.08;m.clearcoatRoughness=0.5;}
       }else if(cfg.finish==="metallic"){
-        m.roughness=0.3;m.metalness=0.05;m.envMapIntensity=0.75*texK;
+        m.roughness=0.24;m.metalness=0.05;m.envMapIntensity=1.1*texK;
         if("clearcoat" in m){m.clearcoat=0.92*texK;m.clearcoatRoughness=0.07;}
       }else{ /* pearl */
-        m.roughness=0.34;m.metalness=0.02;m.envMapIntensity=0.7*texK;
+        m.roughness=0.27;m.metalness=0.02;m.envMapIntensity=1.05*texK;
         if("clearcoat" in m){m.clearcoat=0.88*texK;m.clearcoatRoughness=0.1;}
       }
       if("specularIntensity" in m)m.specularIntensity=0.45;
@@ -7173,6 +7297,8 @@ function updateCamera(dt){
     /* preview fill; on the lift it becomes the top work light */
     headGlow.position.set(cx,DECK_Y+lerp(1.6,4.25,raiseK),
       lerp(-6,2.4,raiseK));
+    updateCarLights(cx,DECK_Y+raiseK*LIFT_RAISE,focusZ,0,-1,
+      S.menuT*6,false);
     headGlow.intensity=11+22*(swapHeadK||0)+20*raiseK;
     underLight.position.set(cx,DECK_Y+0.22+raiseK*LIFT_RAISE,focusZ);
     /* preview fill follows the camera so paint, glass and black
@@ -7206,6 +7332,7 @@ function updateCamera(dt){
   }
   headGlow.position.set(px+fx*7,roadY(p.s)+1.4,pz+fz*7);
   underLight.position.set(px,roadY(p.s)+0.22,pz);
+  updateCarLights(px,roadY(p.s),pz,fx,fz,p.s,true);
 }
 
 /* ---- realistic speedometer dial (race + open city share it) ----
@@ -9381,8 +9508,8 @@ function buildGarage(){
     c.fillText("WANGAN無限 · 改车房",0,18);c.restore();
   });
   var floor=new THREE.Mesh(new THREE.PlaneGeometry(30,25),
-    new THREE.MeshStandardMaterial({map:floorTex,roughness:0.38,
-      metalness:0.08,envMap:ENV_TEX,envMapIntensity:0.45}));
+    new THREE.MeshStandardMaterial({map:floorTex,roughness:0.24,
+      metalness:0.1,envMap:ENV_TEX,envMapIntensity:0.85}));
   floor.rotation.x=-Math.PI/2;floor.position.set(0,0.02,-1);g.add(floor);
   var padRing=new THREE.Mesh(new THREE.RingGeometry(3.62,3.78,64),
     neonMat);
@@ -9693,7 +9820,7 @@ function buildGarage(){
     cyl(gloss,0.30,0.42,0.42,x,5.95,0.4,0x1c2434,18);     /* shade */
     var bulb=new THREE.Mesh(new THREE.CircleGeometry(0.34,20),lampMat);
     bulb.position.set(x,5.75,0.4);bulb.rotation.x=Math.PI/2;g.add(bulb);
-    var spot=new THREE.SpotLight(0xfff2df,38,34,0.66,0.55,1.55);
+    var spot=new THREE.SpotLight(0xfff2df,48,36,0.66,0.6,1.5);
     spot.position.set(x,5.8,0.4);
     spot.target.position.set(x*0.35,0,0.2);
     g.add(spot);g.add(spot.target);
@@ -10672,6 +10799,8 @@ function syncOpenCar(dt){
   var fx=-Math.sin(OPEN.heading),fz=-Math.cos(OPEN.heading);
   headGlow.position.set(OPEN.x+fx*4,OPEN.y+1.6,OPEN.z+fz*4);
   headGlow.intensity=38;
+  updateCarLights(OPEN.x,OPEN.y,OPEN.z,fx,fz,
+    Math.abs(OPEN.x)+Math.abs(OPEN.z),true);
   underLight.position.set(OPEN.x,OPEN.y+0.22,OPEN.z);
 }
 function enterOpenMode(){
@@ -10738,8 +10867,14 @@ function applyQuality(){
   VIEW_DIST.lamp=smooth?180:ultra?295:255;
   VIEW_DIST.traffic=smooth?240:ultra?340:300;
   rimLight.visible=!smooth;
-  rimLight.intensity=ultra?0.3:0.22;
-  renderer.toneMappingExposure=ultra?1.22:smooth?1.12:1.18;
+  rimLight.intensity=ultra?0.34:0.26;
+  renderer.toneMappingExposure=ultra?1.26:smooth?1.14:1.2;
+  /* hyper-real rig per tier: 流畅 keeps neon bounce + headlight
+     spots at core intensity, 超清 opens both up; fog thins on
+     超清 for the distant depth-of-field feel */
+  LIGHT_K.neon=ultra?26:smooth?9:17;
+  LIGHT_K.spot=ultra?200:smooth?75:135;
+  scene.fog.density=ultra?0.0023:smooth?0.0032:0.0027;
   setLampFx(!smooth);
   /* anisotropy per tier, applied to live textures */
   MAX_ANISO=qualityAniso();
@@ -10803,6 +10938,7 @@ function frame(now){
         lastAdaptFrame=frameCount;
         if(lampFxOn||rimLight.visible){
           setLampFx(false);rimLight.visible=false;fxShed=true;
+          LIGHT_K.neon*=0.55;LIGHT_K.spot*=0.7;
         }else if(pixelRatioCap>floorCap){
           pixelRatioCap=Math.max(floorCap,
             pixelRatioCap-(frameTimeEma>30?0.12:0.08));
@@ -10819,6 +10955,8 @@ function frame(now){
       }else if(frameTimeEma<16.9&&fxShed&&QUALITY!=="smooth"){
         lastAdaptFrame=frameCount;
         fxShed=false;setLampFx(true);rimLight.visible=true;
+        LIGHT_K.neon=QUALITY==="ultra"?26:17;
+        LIGHT_K.spot=QUALITY==="ultra"?200:135;
       }
     }
     if(!S.paused){
