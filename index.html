@@ -11,7 +11,7 @@
      six cars start in parallel from JS — preloading all seven
      held the window load event hostage) -->
 <link rel="preload" as="script" href="assets/three.min.js">
-<!-- build log116 engine sound retune 2026-12-18 (log115 meshopt quant player cars) -->
+<!-- build log117 start screen upgrade 2026-12-18 (log116 engine sound, log115 meshopt quant) -->
 <link rel="preload" as="fetch" crossorigin type="model/gltf-binary" href="assets/rx7_bn_m1.glb">
 <title>WANGAN無限 · 七辆跑车决战</title>
 <style>
@@ -838,33 +838,46 @@
      (no car names), then the garage opens by itself. */
   #bootLoad{position:absolute;inset:0;z-index:40;display:flex;
     text-align:center;overflow:hidden;background-color:var(--bg);
-    background-image:
-      linear-gradient(180deg,rgba(2,6,20,.52),transparent 36%,
-        transparent 60%,rgba(2,6,20,.62)),
-      url("assets/start_bg_land_v1.webp");
-    background-size:cover;background-position:center 42%;
     transition:opacity .45s ease}
+  /* log117 layers: two crossfading backdrop frames (day/night
+     lineup + hero rotation), living-background canvas, scrim.
+     JS picks the frame; CSS defaults keep first paint sane. */
+  .bgLayer{position:absolute;inset:0;background-size:cover;
+    background-position:center 42%;opacity:0;
+    transition:opacity 1.2s ease;pointer-events:none}
+  .bgLayer.on{opacity:1}
+  #bgA{background-image:url("assets/start_bg_land_v1.webp")}
   @media (orientation:portrait){
-    body:not(.land) #bootLoad{background-image:
-      linear-gradient(180deg,rgba(2,6,20,.52),transparent 34%,
-        transparent 62%,rgba(2,6,20,.62)),
-      url("assets/start_bg_port_v1.webp");
-      background-position:center 38%}
-  }
+    .bgLayer{background-position:center 38%}
+    #bgA{background-image:url("assets/start_bg_port_v1.webp")}}
+  #alive{position:absolute;inset:0;width:100%;height:100%;
+    pointer-events:none}
+  #bgScrim{position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(180deg,rgba(2,6,20,.52),transparent 36%,
+      transparent 60%,rgba(2,6,20,.62))}
+  body.day #bgScrim{background:linear-gradient(180deg,rgba(4,24,64,.38),
+    transparent 34%,transparent 62%,rgba(4,20,52,.5))}
+  #heroName{position:absolute;z-index:2;left:14px;
+    bottom:calc(12px + env(safe-area-inset-bottom,0px));
+    font-size:12px;font-weight:800;letter-spacing:.14em;
+    color:var(--ink-dim);text-shadow:0 2px 10px var(--black);
+    opacity:0;transition:opacity .6s ease;pointer-events:none}
+  #heroName.on{opacity:.92}
   #bootLoad.done{opacity:0;pointer-events:none}
   /* wide-phone layers (19.5:9): blurred cover fill behind a
      fully-contained backdrop so the whole car lineup stays
      visible instead of cover-cropping it away */
   #bootLoad::before,#bootLoad::after{content:"";position:absolute;
     inset:0;opacity:0;pointer-events:none}
-  #bootLoad::before{background:url("assets/start_bg_land_v1.webp")
-      center 42%/cover no-repeat;
+  #bootLoad::before{background:var(--boot-bg,
+      url("assets/start_bg_land_v1.webp")) center 42%/cover no-repeat;
     filter:blur(26px) brightness(.55) saturate(1.25);
     transform:scale(1.18)}
   #bootLoad::after{background:
       linear-gradient(180deg,rgba(2,6,20,.5),transparent 34%,
         transparent 62%,rgba(2,6,20,.55)),
-      url("assets/start_bg_land_v1.webp") center/contain no-repeat}
+      var(--boot-bg,url("assets/start_bg_land_v1.webp"))
+      center/contain no-repeat}
   .bootInner{position:relative;z-index:1;flex:1;display:flex;
     flex-direction:column;align-items:center;justify-content:space-between;
     padding:calc(6vh + env(safe-area-inset-top,0px)) 16px
@@ -876,46 +889,112 @@
     padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
   body.land .bootTitle{font-size:clamp(34px,7vw,52px)}
   .bootTitle{font-size:clamp(42px,9.5vw,78px);font-weight:900;font-style:italic;
-    line-height:1;color:var(--white);letter-spacing:.02em;
-    text-shadow:0 0 34px rgba(60,150,255,.95),0 4px 0 var(--blue-deep),0 12px 30px var(--black)}
-  .bootTitle span{color:var(--gold);
-    text-shadow:0 0 34px rgba(255,170,0,.9),0 4px 0 var(--brown),0 12px 30px var(--black)}
-  .bootSub{margin-top:8px;font-size:clamp(9px,2vw,12px);font-weight:900;
-    letter-spacing:.38em;text-indent:.38em;color:var(--ink-2);
-    text-shadow:0 2px 12px var(--black)}
-  /* PLAY = rotor icon button: silver rotary rotor spinning
-     fast inside its ring of fire, apexes grinding golden
-     sparks off the flame edge (JS-driven rotation + pooled
-     spark canvas + ghost layers for motion blur; the fire
-     ring breathes), circular, low on screen */
-  #bootStartBtn{position:relative;width:104px;height:104px;
+    line-height:1;color:var(--white);letter-spacing:.02em}
+  /* log117 neon ignition: letters flicker on one by one */
+  .bootTitle .ch{display:inline-block;color:var(--white);opacity:.08}
+  .bootTitle .ch.gold{color:var(--gold)}
+  .bootTitle.lit .ch{animation:neonOn .9s steps(1,end) both;
+    animation-delay:calc(var(--i)*.11s)}
+  @keyframes neonOn{
+    0%{opacity:.08;text-shadow:none}
+    18%{opacity:.85;text-shadow:0 0 26px rgba(60,150,255,.95),0 4px 0 var(--blue-deep)}
+    30%{opacity:.15;text-shadow:none}
+    45%{opacity:.9;text-shadow:0 0 30px rgba(60,150,255,.95),0 4px 0 var(--blue-deep)}
+    58%{opacity:.35}
+    72%,100%{opacity:1;
+      text-shadow:0 0 34px rgba(60,150,255,.95),0 4px 0 var(--blue-deep),
+        0 12px 30px var(--black)}}
+  .bootTitle.lit .ch.gold{animation-name:neonOnGold}
+  @keyframes neonOnGold{
+    0%{opacity:.08;text-shadow:none}
+    18%{opacity:.85;text-shadow:0 0 26px rgba(255,170,0,.9),0 4px 0 var(--brown)}
+    30%{opacity:.15;text-shadow:none}
+    45%{opacity:.9;text-shadow:0 0 30px rgba(255,170,0,.9),0 4px 0 var(--brown)}
+    58%{opacity:.35}
+    72%,100%{opacity:1;
+      text-shadow:0 0 34px rgba(255,170,0,.9),0 4px 0 var(--brown),
+        0 12px 30px var(--black)}}
+  .bootSub{margin-top:10px;font-size:clamp(12px,2.4vw,15px);font-weight:900;
+    letter-spacing:.42em;text-indent:.42em;color:var(--ink-2);
+    text-shadow:0 2px 12px var(--black);opacity:0;
+    transition:opacity .8s ease .15s}
+  .bootSub.on{opacity:1}
+  body.day .bootSub{color:var(--white);
+    text-shadow:0 2px 14px rgba(4,24,64,.85)}
+  body.day #bootStage{color:var(--white);
+    text-shadow:0 2px 12px rgba(4,24,64,.9)}
+  /* PLAY = one-touch START ENGINE button (log117 variant B):
+     brushed-metal bezel + dark glass face + red breathing
+     lettering; press sinks it, flashes the inner ring and
+     expands twin halos over 0.55s. Same size / hit area as
+     the rotor button it replaces. */
+  #bootStartBtn{--d:104px;position:relative;width:var(--d);height:var(--d);
     padding:0;border:none;border-radius:50%;cursor:pointer;
-    background:transparent;-webkit-tap-highlight-color:transparent;
-    touch-action:manipulation;
-    box-shadow:0 0 34px rgba(255,110,20,.5),0 10px 26px rgba(0,0,0,.55);
-    transition:transform .12s ease}
-  /* generous invisible hit area around the rotor ring */
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+    background:
+      repeating-conic-gradient(from 0deg,rgba(255,255,255,.16) 0deg .6deg,
+        rgba(0,0,0,.16) .6deg 1.2deg),
+      conic-gradient(from 210deg,#6b7686,#e8edf4 12%,#59626f 26%,#c9d2de 40%,
+        #454e5c 55%,#dfe6ef 68%,#525b69 82%,#aeb9c8 94%,#6b7686);
+    box-shadow:0 14px 30px rgba(0,0,0,.7),0 0 22px rgba(255,60,60,.22),
+      inset 0 2px 3px rgba(255,255,255,.75),inset 0 -3px 6px rgba(0,0,0,.55);
+    transition:transform .12s ease;
+    animation:bBreath 2.4s ease-in-out infinite alternate}
+  @keyframes bBreath{
+    from{box-shadow:0 14px 30px rgba(0,0,0,.7),0 0 14px rgba(255,60,60,.16),
+      inset 0 2px 3px rgba(255,255,255,.75),inset 0 -3px 6px rgba(0,0,0,.55)}
+    to{box-shadow:0 14px 30px rgba(0,0,0,.7),0 0 34px rgba(255,60,60,.42),
+      inset 0 2px 3px rgba(255,255,255,.75),inset 0 -3px 6px rgba(0,0,0,.55)}}
+  /* generous invisible hit area around the button */
   #bootStartBtn::before{content:"";position:absolute;inset:-30px;
     border-radius:50%}
   #bootStartBtn *{pointer-events:none}
-  body.land #bootStartBtn{width:92px;height:92px}
+  body.land #bootStartBtn{--d:92px}
   #bootStartBtn:active{transform:scale(.93)}
-  #bootStartBtn img{position:absolute;pointer-events:none;
-    -webkit-user-drag:none;user-select:none}
-  .bootRotorBase{inset:0;width:100%;height:100%;border-radius:50%;
-    animation:bootFireBreath .72s ease-in-out infinite alternate}
-  @keyframes bootFireBreath{
-    from{transform:scale(1);filter:brightness(1)}
-    to{transform:scale(1.035);filter:brightness(1.12)}}
-  .bootRotorSpin{left:21.67%;top:21.67%;width:56.67%;height:56.67%;
-    filter:blur(.5px);will-change:transform}
-  .bootRotorGhost{opacity:.32}
-  .bootRotorGhost2{opacity:.16}
-  #bootSpark{position:absolute;z-index:3;pointer-events:none;
-    left:-22px;top:-22px;width:calc(100% + 44px);
-    height:calc(100% + 44px)}
-  #bootStartBtn.ready{animation:bootReady 1.1s ease-in-out infinite alternate}
-  @keyframes bootReady{from{filter:brightness(1)}to{filter:brightness(1.18)}}
+  #bootStartBtn .halo{position:absolute;inset:-6%;border-radius:50%;
+    border:2px solid rgba(255,80,80,0);opacity:0;
+    transition:inset .55s ease-out,opacity .55s ease-out,
+      border-color .55s ease-out}
+  #bootStartBtn .face{position:absolute;inset:7.5%;border-radius:50%;
+    background:radial-gradient(circle at 50% 32%,#3d4656 0%,#1a2029 42%,
+      #070a10 78%,#04060a 100%);
+    box-shadow:inset 0 3px 8px rgba(255,255,255,.28),
+      inset 0 -10px 20px rgba(0,0,0,.85),inset 0 0 0 2px rgba(0,0,0,.7),
+      0 1px 2px rgba(255,255,255,.35)}
+  #bootStartBtn .ring{position:absolute;inset:12.5%;border-radius:50%;
+    border:2px solid rgba(255,64,64,.55);
+    box-shadow:0 0 10px rgba(255,50,50,.35),inset 0 0 12px rgba(255,50,50,.22);
+    transition:border-color .2s ease,box-shadow .2s ease}
+  #bootStartBtn .glass{position:absolute;inset:7.5%;border-radius:50%;
+    background:linear-gradient(155deg,rgba(255,255,255,.34) 0%,
+      rgba(255,255,255,.08) 34%,transparent 52%)}
+  #bootStartBtn .txt{position:absolute;inset:0;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;
+    gap:calc(var(--d)*.012);color:#ff6a5e;text-align:center;
+    transition:color .2s ease}
+  #bootStartBtn .t1{font-size:calc(var(--d)*.185);font-weight:900;
+    letter-spacing:.14em;text-indent:.14em;line-height:1;
+    text-shadow:0 0 12px rgba(255,45,45,.75),0 2px 5px #000}
+  #bootStartBtn .t2{font-size:calc(var(--d)*.118);font-weight:900;
+    letter-spacing:.42em;text-indent:.42em;line-height:1;
+    text-shadow:0 0 10px rgba(255,45,45,.65),0 2px 5px #000}
+  /* pressed: sink, white-hot lettering, ring flash, twin halos */
+  #bootStartBtn.pressed{animation:none;transform:scale(.955);
+    box-shadow:0 10px 24px rgba(0,0,0,.7),0 0 60px rgba(255,45,45,.85),
+      0 0 110px rgba(255,45,45,.45),
+      inset 0 2px 3px rgba(255,255,255,.8),inset 0 -3px 6px rgba(0,0,0,.55)}
+  #bootStartBtn.pressed .halo1{inset:-13%;
+    border-color:rgba(255,90,90,.75);opacity:1;
+    box-shadow:0 0 26px rgba(255,60,60,.65),inset 0 0 26px rgba(255,60,60,.35)}
+  #bootStartBtn.pressed .halo2{inset:-24%;
+    border-color:rgba(255,90,90,.32);opacity:1;
+    box-shadow:0 0 34px rgba(255,60,60,.4)}
+  #bootStartBtn.pressed .ring{border-color:#ff5a5a;
+    box-shadow:0 0 22px rgba(255,50,50,.95),inset 0 0 22px rgba(255,50,50,.6)}
+  #bootStartBtn.pressed .txt{color:#ffd9d4}
+  #bootStartBtn.pressed .t1,#bootStartBtn.pressed .t2{
+    text-shadow:0 0 22px rgba(255,45,45,1),0 0 44px rgba(255,45,45,.8),
+      0 2px 5px #000}
   .bootBottom{display:flex;flex-direction:column;align-items:center;gap:12px}
   #bootLandBtn{display:inline-flex;align-items:center;gap:7px;
     padding:6px 14px;cursor:pointer;transform:skewX(-4deg);
@@ -970,7 +1049,8 @@
     body .bootBottom{flex-direction:row;align-self:flex-end;
       align-items:center;gap:14px}
     body #bootLoad.loading .bootBottom{align-self:center}
-    body #bootStartBtn,body.land #bootStartBtn{width:84px;height:84px}
+    body #bootStartBtn,body.land #bootStartBtn{--d:84px}
+    body .bgLayer,body #alive,body #bgScrim{display:none}
   }
   @media (orientation:portrait) and (max-aspect-ratio:10/19){
     body.force-land #bootLoad{background-image:none}
@@ -982,11 +1062,19 @@
     body.force-land .bootBottom{flex-direction:row;align-self:flex-end;
       align-items:center;gap:14px}
     body.force-land #bootLoad.loading .bootBottom{align-self:center}
-    body.force-land #bootStartBtn,body.force-land.land #bootStartBtn{width:84px;height:84px}
+    body.force-land #bootStartBtn,body.force-land.land #bootStartBtn{--d:84px}
+    body.force-land .bgLayer,body.force-land #alive,
+    body.force-land #bgScrim{display:none}
   }
   @media (prefers-reduced-motion:reduce){
-    #bootStartBtn.ready{animation:none}
-    .bootRotorBase{animation:none}}
+    #bootStartBtn{animation:none}
+    .bootTitle .ch{opacity:1;animation:none!important;
+      text-shadow:0 0 34px rgba(60,150,255,.95),0 4px 0 var(--blue-deep)}
+    .bootTitle .ch.gold{text-shadow:0 0 34px rgba(255,170,0,.9),
+      0 4px 0 var(--brown)}
+    .bootSub{opacity:1;transition:none}
+    .bgLayer{transition:none}
+    #bootStartBtn .halo{transition:none}}
 
 
   /* ---------- day / night picker (open mode entry) ---------- */
@@ -1063,18 +1151,23 @@
   <div id="errBox"></div>
   <div id="fdLoading" style="position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:20;display:block;padding:16px 26px;background:rgba(6,12,34,.88);border:1.5px solid rgba(255,210,62,.65);color:#ffe9a8;font-size:17px;font-weight:900;letter-spacing:.08em;text-align:center">加载中…</div>
   <div id="bootLoad">
+    <div class="bgLayer on" id="bgA"></div>
+    <div class="bgLayer" id="bgB"></div>
+    <canvas id="alive" aria-hidden="true"></canvas>
+    <div id="bgScrim"></div>
     <div class="bootInner">
       <div>
-        <div class="bootTitle">WANGAN<span>無限</span></div>
-        <div class="bootSub">午夜高速决战</div>
+        <div class="bootTitle" id="bootTitle" aria-label="WANGAN無限"></div>
+        <div class="bootSub" id="bootSub">Tokyo·湾岸</div>
       </div>
       <div class="bootBottom">
-        <button id="bootStartBtn" type="button" aria-label="PLAY 开始游戏">
-          <img class="bootRotorBase" src="assets/play_rotor_base_v1.webp" alt="">
-          <img class="bootRotorSpin bootRotorGhost bootRotorGhost2" src="assets/play_rotor_spin_v1.webp" alt="">
-          <img class="bootRotorSpin bootRotorGhost" src="assets/play_rotor_spin_v1.webp" alt="">
-          <img class="bootRotorSpin" id="bootRotorMain" src="assets/play_rotor_spin_v1.webp" alt="">
-          <canvas id="bootSpark" aria-hidden="true"></canvas>
+        <button id="bootStartBtn" type="button" aria-label="START ENGINE 开始游戏">
+          <span class="halo halo2"></span>
+          <span class="halo halo1"></span>
+          <span class="face"></span>
+          <span class="ring"></span>
+          <span class="txt"><span class="t1">START</span><span class="t2">ENGINE</span></span>
+          <span class="glass"></span>
         </button>
         <div id="bootLoadUI" role="status" aria-label="加载中">
           <div id="bootBarWrap"><div id="bootBar"></div></div>
@@ -1090,6 +1183,7 @@
         </button>
       </div>
     </div>
+    <div id="heroName"></div>
   </div>
   <div id="landToast">⟳ 请横过手机游玩</div>
   <div id="stage2Wait" role="status" aria-label="后台加载中">
@@ -5740,106 +5834,265 @@ function bootStart(){
   if(bootGate.started)return;
   bootGate.started=true;
   initAudio();
-  if(!bootRevved)beep(660,0.1,"square",0.1);
+  if(!bootRevved)playIgnition();
   if(bootGate.ready){enterBootGarage();return;}
   var el=$("bootLoad");
   if(el)el.classList.add("loading");
   bootRender();
 }
-/* ---- rotor PLAY FX: fast spin (JS angle so click can rev
-   it up), ghost layers trail behind for motion blur, the
-   three apexes grind golden sparks off the fire ring
-   (pooled <=40 streak particles, additive). Tapping revs
-   the rotor hard for ~0.48s, then bootStart() takes over
-   (progress bar / garage) exactly as before. ---- */
-var bootRotorBoost=null,bootRevved=false;
-(function(){
-  var btn=$("bootStartBtn"),cv=$("bootSpark");
-  var layers=btn?btn.querySelectorAll(".bootRotorSpin"):[];
-  if(!btn||!layers.length||REDUCED)return;
-  var ctx=cv?cv.getContext("2d"):null;
-  var APEX=[-61,55,180]; /* apex angles in the source art */
-  var angle=0,speed=270,boostT=-1,last=performance.now();
-  var W=0,parts=[],spawnAcc=0;
-  for(var i=0;i<40;i++)parts.push({life:0,x:0,y:0,vx:0,vy:0,max:1});
-  function resize(){
-    W=btn.clientWidth;if(!W||!cv)return;
-    var dpr=Math.min(window.devicePixelRatio||1,1.5);
-    cv.width=Math.round((W+44)*dpr);cv.height=cv.width;
-    cv._dpr=dpr;
+/* ---- log117 start screen: day/night backdrop, hero rotation,
+   living background, neon title, START ENGINE ignition ----
+   Day (06:00-18:00 local) shows the daytime lineup only; at
+   night the backdrop crossfades lineup -> 7 hero frames every
+   6s. Hero frames prefetch serially at idle only after stage-1
+   car loading settles, so they never compete with the models;
+   unloaded frames are skipped. Pressing START ENGINE plays
+   the log116 RX-7 ignition-idle voice and enters immediately
+   (the press animation never gates the tap). */
+var bootRevved=false;
+var bootMode=(function(){
+  var h=new Date().getHours();
+  return (h>=6&&h<18)?"day":"night";
+})();
+var BOOT_HEROES=[
+  {id:"lineup",name:"",night:"start_bg",day:"start_bg_day"},
+  {id:"rx7",name:"RX-7 FD3S",night:"hero_rx7"},
+  {id:"gtr",name:"GT-R R35",night:"hero_gtr"},
+  {id:"r34",name:"SKYLINE R34",night:"hero_r34"},
+  {id:"supra",name:"GR SUPRA",night:"hero_supra"},
+  {id:"p911",name:"911 TURBO S",night:"hero_p911"},
+  {id:"nsx",name:"NSX",night:"hero_nsx"},
+  {id:"huracan",name:"HURACÁN",night:"hero_huracan"}
+];
+var bootHeroIdx=0,bootBgFront=null,bootBgBack=null;
+var bootHeroLoaded={},bootPrefetchStarted=false;
+function bootLand(){
+  return document.body.classList.contains("force-land")||
+    window.innerWidth>=window.innerHeight;
+}
+function bootBgUrl(idx,land){
+  var h=BOOT_HEROES[idx];
+  var base=(bootMode==="day"&&h.day)?h.day:h.night;
+  return "assets/"+base+(land?"_land_v1.webp":"_port_v1.webp");
+}
+function bootShowBg(instant){
+  var url=bootBgUrl(bootHeroIdx,bootLand());
+  /* wide-screen contain layers follow the same frame (land art) */
+  var el=$("bootLoad");
+  if(el)el.style.setProperty("--boot-bg",
+    'url("'+bootBgUrl(bootHeroIdx,true)+'")');
+  if(instant||!bootBgBack){
+    bootBgFront.style.backgroundImage='url("'+url+'")';
+    bootBgFront.classList.add("on");
+    if(bootBgBack)bootBgBack.classList.remove("on");
+  }else{
+    bootBgBack.style.backgroundImage='url("'+url+'")';
+    bootBgBack.classList.add("on");
+    bootBgFront.classList.remove("on");
+    var t=bootBgFront;bootBgFront=bootBgBack;bootBgBack=t;
   }
-  resize();window.addEventListener("resize",resize);
-  function spawn(boosting){
-    for(var i=0;i<parts.length;i++){
-      var p=parts[i];if(p.life>0)continue;
-      var a=(angle+APEX[(Math.random()*3)|0])*Math.PI/180;
-      var cx=W/2+22,cy=W/2+22,r=W*0.285;
-      p.x=cx+Math.cos(a)*r;p.y=cy+Math.sin(a)*r;
-      /* tangential fling (clockwise) + a little outward */
-      var tv=(boosting?150:95)*(0.7+Math.random()*0.7);
-      var rv=18+Math.random()*46;
-      p.vx=-Math.sin(a)*tv+Math.cos(a)*rv;
-      p.vy=Math.cos(a)*tv+Math.sin(a)*rv;
-      p.max=p.life=0.3+Math.random()*0.3;
-      return;
+  var hn=$("heroName");
+  if(hn){
+    hn.textContent=BOOT_HEROES[bootHeroIdx].name;
+    hn.classList.toggle("on",!!BOOT_HEROES[bootHeroIdx].name);
+  }
+  document.body.classList.toggle("day",bootMode==="day");
+}
+function bootPrefetchHeroes(){
+  if(bootPrefetchStarted||bootMode==="day")return;
+  bootPrefetchStarted=true;
+  var queue=[];
+  for(var i=1;i<BOOT_HEROES.length;i++){
+    queue.push(bootBgUrl(i,true));
+    queue.push(bootBgUrl(i,false));
+  }
+  (function next(){
+    if(!queue.length||bootGate.started)return;
+    var url=queue.shift();
+    var im=new Image();
+    im.onload=im.onerror=function(){
+      bootHeroLoaded[url]=true;next();
+    };
+    im.src=url;
+  })();
+}
+var bootRotateTimer=null;
+function bootArmRotation(){
+  if(bootRotateTimer)clearInterval(bootRotateTimer);
+  if(REDUCED||bootMode==="day")return;
+  bootRotateTimer=setInterval(function(){
+    if(document.hidden||bootGate.started)return;
+    /* prefetch only once stage-1 cars are in: no bandwidth fight */
+    if(bootGate.ready)bootPrefetchHeroes();
+    for(var step=1;step<=BOOT_HEROES.length;step++){
+      var idx=(bootHeroIdx+step)%BOOT_HEROES.length;
+      if(idx===0||bootHeroLoaded[bootBgUrl(idx,bootLand())]){
+        if(idx!==bootHeroIdx){bootHeroIdx=idx;bootShowBg(false);}
+        return;
+      }
     }
+  },6000);
+}
+/* living background: highway light trails, skyline neon
+   breathing, wet-asphalt shimmer; degrades on low fps */
+var bootAliveStop=false;
+(function(){
+  var cv=$("alive");
+  if(!cv||REDUCED)return;
+  var actx=cv.getContext("2d");
+  var AW=0,AH=0,trails=[],glows=[],shimmers=[],level=2;
+  function newTrail(bandY,anywhere){
+    var dir=Math.random()<0.5?1:-1;
+    return{x:anywhere?Math.random():(dir>0?-0.08:1.08),
+      y:bandY+(Math.random()-0.5)*0.035,dir:dir,
+      v:(0.05+Math.random()*0.09)*dir,len:0.05+Math.random()*0.11,
+      c:dir>0?"255,240,220":"255,70,60",w:1+Math.random()*1.4};
   }
+  function newShimmer(){
+    return{x:Math.random(),y:0.80+Math.random()*0.18,
+      v:(0.008+Math.random()*0.02)*(Math.random()<0.5?1:-1),
+      len:0.03+Math.random()*0.07,ph:Math.random()*6.28,
+      c:Math.random()<0.6?"94,200,255":"255,120,90"};
+  }
+  function size(){
+    var dpr=Math.min(window.devicePixelRatio||1,1.5);
+    AW=window.innerWidth;AH=window.innerHeight;
+    cv.width=Math.round(AW*dpr);cv.height=Math.round(AH*dpr);
+    actx.setTransform(dpr,0,0,dpr,0,0);
+    var land=AW>=AH,bandY=land?0.545:0.495,i;
+    trails=[];for(i=0;i<26;i++)trails.push(newTrail(bandY,true));
+    glows=[];for(i=0;i<9;i++)glows.push({
+      x:0.06+Math.random()*0.88,y:(land?0.40:0.42)+Math.random()*0.07,
+      r:26+Math.random()*54,ph:Math.random()*6.28,
+      c:Math.random()<0.5?"94,231,255":
+        (Math.random()<0.5?"255,110,220":"255,170,60")});
+    shimmers=[];for(i=0;i<22;i++)shimmers.push(newShimmer());
+  }
+  size();
+  window.addEventListener("resize",size);
+  var last=performance.now(),fpsAcc=0,fpsN=0,fpsT=0;
   function frame(now){
-    if(bootGate.started&&boostT<0)return; /* handed over */
+    if(bootAliveStop)return; /* garage entered: rAF fully stops */
     requestAnimationFrame(frame);
     var dt=Math.min((now-last)/1000,0.05);last=now;
-    var boosting=boostT>=0;
-    if(boosting){
-      boostT+=dt;
-      var k=Math.min(boostT/0.48,1);
-      speed=270+760*k*k; /* rev up hard */
-      if(k>=1){boostT=-1;bootStart();return;}
+    if(level===0||document.hidden)return;
+    fpsAcc+=dt;fpsN++;fpsT+=dt;
+    if(fpsT>2.5){
+      if(fpsN/Math.max(fpsAcc,0.001)<30&&level>0){
+        level--;
+        trails.length=Math.ceil(trails.length/2);
+        shimmers.length=Math.ceil(shimmers.length/2);
+        if(level===0)actx.clearRect(0,0,AW,AH);
+      }
+      fpsAcc=0;fpsN=0;fpsT=0;
     }
-    angle=(angle+speed*dt)%360;
-    layers[2].style.transform="rotate("+angle+"deg)";
-    layers[1].style.transform="rotate("+(angle-15)+"deg)";
-    layers[0].style.transform="rotate("+(angle-30)+"deg)";
-    if(!ctx||!W)return;
-    if(cv.clientWidth&&Math.abs(cv.clientWidth-(W+44))>2)resize();
-    spawnAcc+=dt*(boosting?210:95);
-    while(spawnAcc>=1){spawnAcc-=1;spawn(boosting);}
-    var dpr=cv._dpr||1;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.clearRect(0,0,W+44,W+44);
-    ctx.globalCompositeOperation="lighter";
-    ctx.lineCap="round";
-    for(var i=0;i<parts.length;i++){
-      var p=parts[i];if(p.life<=0)continue;
-      p.life-=dt;
-      p.vy+=150*dt; /* sparks arc down a touch */
-      p.vx*=0.985;p.vy*=0.99;
-      p.x+=p.vx*dt;p.y+=p.vy*dt;
-      var f=Math.max(p.life/p.max,0);
-      ctx.strokeStyle="rgba(255,"+((190+60*f)|0)+","+
-        ((40+90*f)|0)+","+(0.9*f).toFixed(3)+")";
-      ctx.lineWidth=1.6*f+0.4;
-      ctx.beginPath();
-      ctx.moveTo(p.x,p.y);
-      ctx.lineTo(p.x-p.vx*0.035,p.y-p.vy*0.035);
-      ctx.stroke();
-    }
-    ctx.globalCompositeOperation="source-over";
+    actx.clearRect(0,0,AW,AH);
+    var night=bootMode!=="day",t=now/1000,i;
+    actx.globalCompositeOperation=night?"lighter":"source-over";
+    if(night)for(i=0;i<glows.length;i++){var g=glows[i];
+      var a=0.05+0.045*(0.5+0.5*Math.sin(t*0.9+g.ph));
+      var rg=actx.createRadialGradient(g.x*AW,g.y*AH,0,g.x*AW,g.y*AH,g.r);
+      rg.addColorStop(0,"rgba("+g.c+","+a.toFixed(3)+")");
+      rg.addColorStop(1,"rgba("+g.c+",0)");
+      actx.fillStyle=rg;
+      actx.beginPath();actx.arc(g.x*AW,g.y*AH,g.r,0,6.29);actx.fill();}
+    /* hero frames: trails dimmed so they don't cross the car */
+    var trailDim=bootHeroIdx===0?1:0.5;
+    for(i=0;i<trails.length;i++){var tr=trails[i];
+      tr.x+=tr.v*dt;
+      if(tr.x>1.15||tr.x<-0.15)trails[i]=tr=newTrail(tr.y,false);
+      var x=tr.x*AW,y=tr.y*AH,len=tr.len*AW*tr.dir;
+      var lg=actx.createLinearGradient(x-len,y,x,y);
+      lg.addColorStop(0,"rgba("+tr.c+",0)");
+      lg.addColorStop(1,"rgba("+tr.c+","+
+        ((night?0.5:0.22)*trailDim).toFixed(3)+")");
+      actx.strokeStyle=lg;actx.lineWidth=tr.w;actx.lineCap="round";
+      actx.beginPath();actx.moveTo(x-len,y);actx.lineTo(x,y);actx.stroke();}
+    for(i=0;i<shimmers.length;i++){var sh=shimmers[i];
+      sh.x+=sh.v*dt;if(sh.x>1.05)sh.x=-0.05;if(sh.x<-0.05)sh.x=1.05;
+      var sa=(night?0.16:0.08)*(0.5+0.5*Math.sin(t*1.7+sh.ph));
+      actx.strokeStyle="rgba("+sh.c+","+sa.toFixed(3)+")";
+      actx.lineWidth=1.3;actx.lineCap="round";
+      actx.beginPath();
+      actx.moveTo(sh.x*AW,sh.y*AH);
+      actx.lineTo((sh.x+sh.len)*AW,sh.y*AH);actx.stroke();}
+    actx.globalCompositeOperation="source-over";
   }
   requestAnimationFrame(frame);
-  bootRotorBoost=function(){
-    if(bootGate.started||boostT>=0)return;
-    bootRevved=true;
-    initAudio();beep(660,0.1,"square",0.1); /* in-gesture */
-    boostT=0;last=performance.now();
-  };
+})();
+/* RX-7 ignition + idle from the log116 voice: crank blip then
+   settle to lopey idle, ~1.2s, fixed moderate level */
+function playIgnition(){
+  bootRevved=true;
+  if(!AC||typeof makeEngineVoice!=="function")return;
+  try{
+    var v=makeEngineVoice();
+    setEngineVoice(v,"rx7");
+    var t0=performance.now();
+    var iv=setInterval(function(){
+      var t=(performance.now()-t0)/1000;
+      if(t>1.25){
+        clearInterval(iv);
+        driveEngineVoice(v,0.1,0,0,0.05,false);
+        setTimeout(function(){
+          try{v.gain.disconnect();}catch(e){}
+          v.oscs.forEach(function(o){try{o.stop();}catch(e){}});
+          try{v.lfo.stop();}catch(e){}
+        },350);
+        return;
+      }
+      var rpm,thr;
+      if(t<0.12){rpm=0.05;thr=0.25;}          /* crank */
+      else if(t<0.45){rpm=0.05+(t-0.12)/0.33*0.42;thr=0.85;} /* blip */
+      else{rpm=0.47-(t-0.45)/0.8*0.37;thr=0.08;}             /* settle */
+      driveEngineVoice(v,rpm,0.9,thr,0.05,false);
+    },50);
+  }catch(e){}
+}
+(function boot117Init(){
+  bootBgFront=$("bgA");bootBgBack=$("bgB");
+  if(!bootBgFront)return;
+  /* first frame: last-used car hero at night, lineup by day */
+  if(bootMode!=="day"){
+    try{
+      var lastCar=localStorage.getItem("wangan-last-car");
+      for(var i=1;i<BOOT_HEROES.length;i++)
+        if(BOOT_HEROES[i].id===lastCar)bootHeroIdx=i;
+    }catch(e){}
+  }
+  bootShowBg(true);
+  /* neon title ignition + subtitle fade */
+  var title=$("bootTitle"),sub=$("bootSub");
+  if(title){
+    title.innerHTML="WANGAN無限".split("").map(function(c,i){
+      return '<span class="ch'+(i>=6?" gold":"")+
+        '" style="--i:'+i+'">'+c+"</span>";
+    }).join("");
+    requestAnimationFrame(function(){
+      title.classList.add("lit");
+      if(sub)setTimeout(function(){sub.classList.add("on");},
+        8*110+420);
+    });
+  }
+  bootArmRotation();
+  window.addEventListener("resize",function(){bootShowBg(true);});
 })();
 function bootPlayTap(){
   if(bootGate.started)return;
-  /* rev visual + sound, but enter immediately: never gate the
-     tap on the spark animation frame (a busy main thread during
-     preload made regular clicks feel unresponsive) */
-  if(bootRotorBoost)bootRotorBoost();
+  /* press ritual + ignition sound, but enter immediately:
+     never gate the tap on the animation (log117 keeps the
+     click-responds-instantly rule) */
+  var btn=$("bootStartBtn");
+  if(btn)btn.classList.add("pressed");
+  if(bootRotateTimer){clearInterval(bootRotateTimer);
+    bootRotateTimer=null;}
+  initAudio();
+  playIgnition();
   bootStart();
+  /* loading keeps backdrop/title; alive layer stops at garage */
+  var stopCheck=setInterval(function(){
+    if(bootGate.entered){bootAliveStop=true;clearInterval(stopCheck);}
+  },300);
 }
 $("bootStartBtn").addEventListener("pointerdown",bootPlayTap);
 $("bootStartBtn").addEventListener("click",bootPlayTap);
@@ -10123,6 +10376,7 @@ function prewarmAllCarsIdle(){
 function requestCarSwitch(targetId,dir){
   if(swapAnim||liftAnim||liftP>0||targetId===S.choice||
      bootGate.active)return;
+  try{localStorage.setItem("wangan-last-car",targetId);}catch(e){}
   initAudio();
   if(REDUCED||!garageMode||S.mode!=="menu"){
     S.choice=targetId;turntableHome();assignCars(true);
