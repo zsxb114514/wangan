@@ -5,14 +5,46 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<!-- start the engine + default car downloading while the page
-     parses (crossorigin is required or the GLTFLoader fetch
-     misses the preload and downloads the car twice; the other
-     six cars start in parallel from JS — preloading all seven
-     held the window load event hostage) -->
+<!-- log126: start the engine parts + hero car downloading in
+     parallel while the page parses. The garage gate now waits
+     only for the hero car (RX-7, ~4MB) instead of all seven
+     (~35MB); the other six download behind it and every model
+     is kept in Cache Storage, so a second open reads them
+     from disk instead of the network. crossorigin is required
+     or the model fetch misses the preload and downloads twice. -->
 <link rel="preload" as="script" href="assets/three.min.js">
-<!-- build log118-125: car-free start backdrop, forced landscape stage (portrait viewport rotates the stage), roller-door garage entry, carbon-fibre metal pedal controls, auto-nitro on throttle (no nitro button) 2026-12-18 -->
-<link rel="preload" as="fetch" crossorigin type="model/gltf-binary" href="assets/rx7_bn_m1.glb">
+<link rel="preload" as="script" href="assets/DRACOLoader.js">
+<link rel="preload" as="script" href="assets/meshopt_decoder.js">
+<!-- build log118-127: car-free start backdrop, forced landscape stage, roller-door garage entry, carbon pedals, auto-nitro, log126 fast boot (hero-only gate + model cache), log127 frame-rate pass (no transmission scene pass, half-rate shadows, dynamic resolution) 2026-12-18 -->
+<script>
+/* hero-car preload, skipped when the model cache already has
+   it (log126) so a warm open does not re-download 4MB behind
+   the engine scripts. Cache name must match WANGAN_CACHE. */
+(function(){
+  function pre(){
+    var l=document.createElement("link");
+    l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";
+    l.type="model/gltf-binary";l.href="assets/rx7_bn_m1.glb";
+    document.head.appendChild(l);
+  }
+  if(!window.caches){pre();return;}
+  try{
+    caches.open("wangan-assets-v126").then(function(c){
+      return c.match("assets/rx7_bn_m1.glb");
+    }).then(function(hit){if(!hit)pre();})
+      .catch(pre);
+  }catch(e){pre();}
+})();
+</script>
+<script>
+/* preload only the start backdrop this hour actually shows
+   (the CSS used to always fetch the night art, then JS swapped
+   in the day art — daytime opens downloaded both) */
+(function(){var h=new Date().getHours();
+  var l=document.createElement("link");l.rel="preload";l.as="image";
+  l.href="assets/start_bg"+((h>=6&&h<18)?"_day":"")+"_land_v2.webp";
+  document.head.appendChild(l);})();
+</script>
 <title>WANGAN無限 · 七辆跑车决战</title>
 <style>
   :root{
@@ -710,7 +742,8 @@
      day vs night), living-background canvas, scrim. */
   .bgLayer{position:absolute;inset:0;background-size:cover;
     background-position:center 46%;pointer-events:none}
-  #bgA{background-image:url("assets/start_bg_land_v2.webp")}
+  /* backdrop image is set by the inline script right after
+     #bgA (day/night by local hour) so only one art downloads */
   #alive{position:absolute;inset:0;width:100%;height:100%;
     pointer-events:none}
   #bgScrim{position:absolute;inset:0;pointer-events:none;
@@ -1320,6 +1353,12 @@ window.addEventListener("orientationchange",function(){
   <div id="fdLoading" style="position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:20;display:block;padding:16px 26px;background:rgba(6,12,34,.88);border:1.5px solid rgba(255,210,62,.65);color:#ffe9a8;font-size:17px;font-weight:900;letter-spacing:.08em;text-align:center">加载中…</div>
   <div id="bootLoad">
     <div class="bgLayer" id="bgA"></div>
+    <script>
+    (function(){var h=new Date().getHours();
+      document.getElementById("bgA").style.backgroundImage=
+        'url("assets/start_bg'+((h>=6&&h<18)?"_day":"")+
+        '_land_v2.webp")';})();
+    </script>
     <canvas id="alive" aria-hidden="true"></canvas>
     <div id="bgScrim"></div>
     <div class="bootInner">
@@ -1339,7 +1378,7 @@ window.addEventListener("orientationchange",function(){
         <div id="bootLoadUI" role="status" aria-label="加载中">
           <div id="bootBarWrap"><div id="bootBar"></div></div>
           <div id="bootPct" class="num">0%</div>
-          <div id="bootStage">第一阶段 · 加载车辆 0/7</div>
+          <div id="bootStage">加载当前车辆 · 其余后台补齐</div>
         </div>
       </div>
     </div>
@@ -4747,6 +4786,7 @@ function npcPrepare(id,sceneObj){
         m.emissive.setHex(red?0xff1a2a:0xfff2d8);
         m.emissiveIntensity=red?1.35:1.15;
       }
+      if("transmission" in m)m.transmission=0; /* log127: no transmission scene pass */
       m.envMapIntensity=1.05; /* NPC body rim/reflection so traffic reads at distance */
     });
   });
@@ -4824,20 +4864,13 @@ function startNpcLoads(onDone){
   if(!THREE.GLTFLoader||!THREE.DRACOLoader){
     setTimeout(function(){startNpcLoads();},900);return;
   }
-  if(!sharedGltfLoader){
-    var dl=new THREE.DRACOLoader();
-    dl.setDecoderPath("assets/draco/");dl.setWorkerLimit(3);
-    dl.preload();
-    sharedGltfLoader=new THREE.GLTFLoader();
-    sharedGltfLoader.setDRACOLoader(dl);
-    if(THREE.MeshoptDecoder)sharedGltfLoader.setMeshoptDecoder(THREE.MeshoptDecoder);
-  }
+  ensureGltfLoader();
   while(npcLoadQueue.length&&npcInFlight<3){
     (function(id){
       npcInFlight++;
       if(typeof bootTaskState==="function")
         bootTaskState("npc:"+id,"loading");
-      sharedGltfLoader.load(NPC_MODELS[id].url,function(gltf){
+      loadGlb(NPC_MODELS[id].url,NPC_MODELS[id].bytes,"low",function(gltf){
         npcInFlight--;
         try{
           npcTemplates[id]=npcPrepare(id,gltf.scene);
@@ -5380,16 +5413,174 @@ var REAL_MODELS={
 };
 var realTemplates={},realLoadTries={},realLoadInFlight={},
     realLoadQueue=[],realLoadFailed={},sharedGltfLoader=null;
+/* ---- log126 model cache: every GLB (7 player cars, 6 NPC
+   cars, Miami map — ~54MB, 98% of the game's bytes) is kept
+   in Cache Storage after its first download, so a second
+   open parses from disk instead of re-downloading. A service
+   worker cannot do this here (a worker under assets/ could
+   only control assets/, and neither GitHub Pages nor the
+   Space shell sends Service-Worker-Allowed), so the page
+   reads/writes the cache itself around GLTFLoader.parse.
+   Invalidation: bump WANGAN_CACHE_VER whenever any cached
+   model file changes — the new index.html (never cached)
+   opens the new cache and deletes the old one, so a fresh
+   release can never be stuck on stale models. Where Cache
+   Storage is unavailable (opaque-origin iframe, private
+   mode, quota), everything silently falls back to network. */
+var WANGAN_CACHE_VER="v126";
+var WANGAN_CACHE="wangan-assets-"+WANGAN_CACHE_VER;
+var assetCachePromise=null,assetCacheOff=false;
+var loadStats={t0:performance.now(),heroDoneAt:0,gateDoneAt:0,
+  cacheHits:0,cacheMisses:0,cacheStored:0};
+function assetCache(){
+  if(assetCacheOff||!("caches" in window))
+    return Promise.resolve(null);
+  if(!assetCachePromise){
+    try{
+      assetCachePromise=caches.open(WANGAN_CACHE).then(function(c){
+      caches.keys().then(function(keys){
+        keys.forEach(function(k){
+          if(k.indexOf("wangan-assets-")===0&&k!==WANGAN_CACHE)
+            caches.delete(k);
+        });
+      }).catch(function(){});
+        return c;
+      }).catch(function(){assetCacheOff=true;return null;});
+    }catch(e){
+      assetCacheOff=true;
+      assetCachePromise=Promise.resolve(null);
+    }
+  }
+  return assetCachePromise;
+}
+function ensureGltfLoader(){
+  if(sharedGltfLoader)return sharedGltfLoader;
+  var dl=new THREE.DRACOLoader();
+  dl.setDecoderPath("assets/draco/");
+  dl.setWorkerLimit(3);
+  /* fetch the decoder in parallel with the first model
+     download so decoding starts the moment geometry arrives */
+  dl.preload();
+  sharedGltfLoader=new THREE.GLTFLoader();
+  sharedGltfLoader.setDRACOLoader(dl);
+  /* log115: player cars ship Meshopt quant (decode ~10x faster
+     than Draco, triangles unchanged); Draco stays for the
+     Miami map and NPC cars, both decoders coexist */
+  if(THREE.MeshoptDecoder)
+    sharedGltfLoader.setMeshoptDecoder(THREE.MeshoptDecoder);
+  return sharedGltfLoader;
+}
+/* load one GLB through the cache: hit -> parse from disk;
+   miss -> stream-download with real byte progress, store a
+   copy, parse. A corrupt cache entry evicts itself and
+   retries once from the network. onProgress receives
+   {loaded,total} like GLTFLoader.load did. */
+function loadGlb(url,bytes,priority,onLoad,onProgress,onError){
+  var loader=ensureGltfLoader(),settled=false;
+  function ok(g){if(!settled){settled=true;onLoad(g);}}
+  function err(e){if(!settled){settled=true;onError(e);}}
+  function parse(buf,fromCache){
+    try{
+      loader.parse(buf,"assets/",ok,function(e){
+        if(fromCache){
+          assetCache().then(function(c){
+            if(c)c.delete(url);});
+          fetchNet();
+        }else err(e);
+      });
+    }catch(e){
+      if(fromCache){
+        assetCache().then(function(c){if(c)c.delete(url);});
+        fetchNet();
+      }else err(e);
+    }
+  }
+  function store(buf){
+    /* off the critical path: decode starts first */
+    setTimeout(function(){
+      assetCache().then(function(c){
+        if(!c)return;
+        try{
+          c.put(url,new Response(buf,{
+            headers:{"Content-Type":"model/gltf-binary"}}))
+            .then(function(){loadStats.cacheStored++;})
+            .catch(function(){assetCacheOff=true;});
+        }catch(e){assetCacheOff=true;}
+      });
+    },0);
+  }
+  function fetchNet(){
+    loadStats.cacheMisses++;
+    var init={};
+    if(priority)init.priority=priority;
+    fetch(url,init).then(function(resp){
+      if(!resp.ok)throw new Error("http "+resp.status);
+      var total=bytes||(+resp.headers.get("content-length")||0);
+      if(!resp.body||!resp.body.getReader)
+        return resp.arrayBuffer().then(function(buf){
+          if(onProgress)
+            onProgress({loaded:buf.byteLength,total:total});
+          parse(buf,false);store(buf.slice(0));
+        });
+      var reader=resp.body.getReader(),chunks=[],loaded=0;
+      function pump(){
+        return reader.read().then(function(r){
+          if(r.done){
+            var buf=new Uint8Array(loaded),off=0;
+            chunks.forEach(function(ch){
+              buf.set(ch,off);off+=ch.length;});
+            parse(buf.buffer,false);
+            store(buf.buffer.slice(0));
+            return;
+          }
+          chunks.push(r.value);loaded+=r.value.length;
+          if(onProgress)onProgress({loaded:loaded,total:total});
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(err);
+  }
+  assetCache().then(function(c){
+    if(!c){fetchNet();return null;}
+    return c.match(url).then(function(hit){
+      if(!hit){fetchNet();return null;}
+      return hit.arrayBuffer().then(function(buf){
+        loadStats.cacheHits++;
+        if(onProgress)
+          onProgress({loaded:buf.byteLength,total:buf.byteLength});
+        parse(buf,true);
+      });
+    });
+  }).catch(function(){if(!settled)fetchNet();});
+}
 function realLoadPriority(id){
   return typeof S==="undefined"||S.choice===id||S.rivalChoice===id||
     (typeof MP!=="undefined"&&MP.remoteChoice===id);
 }
-/* parallel downloads (log 114): up to four player-car GLBs at
-   once over HTTP/2 — the old one-at-a-time queue made the boot
-   wait the sum of every car's latency + decode. Hero/rival jump
-   the queue; retries keep their backoff so a bad connection
-   still cannot storm. */
+/* log126 critical path: the garage gate waits only for the
+   hero car (the RX-7 the game opens on, ~4MB of the ~35MB
+   seven-car total), and until it lands it downloads alone —
+   sharing the pipe with three other cars (the 8.5MB GT-R
+   among them) used to stretch the one download that matters.
+   The other six queue behind it (rival, lift-bay display
+   cars, then smallest-first) and fill in behind the garage;
+   switching to a car that has not landed yet promotes it to
+   the front of the queue and shows its loading notice.
+   After the hero: up to four parallel downloads (log114). */
+var BOOT_HERO="rx7",bootHeroOnly=true;
 var REAL_LOAD_MAX=4;
+function releaseHeroGate(){
+  if(!bootHeroOnly)return;
+  bootHeroOnly=false;
+  pumpRealLoadQueue();
+}
+function promoteRealLoad(id){
+  var i=realLoadQueue.indexOf(id);
+  if(i>0){realLoadQueue.splice(i,1);realLoadQueue.unshift(id);}
+  else if(i<0)retryRealModel(id);
+  pumpRealLoadQueue();
+}
 function pumpRealLoadQueue(){
   while(realLoadQueue.length&&
         Object.keys(realLoadInFlight).length<REAL_LOAD_MAX){
@@ -5400,6 +5591,10 @@ function loadRealModel(id,fromQueue){
   var cfg=REAL_MODELS[id];if(!cfg||realTemplates[id])return;
   if(realLoadInFlight[id]||realLoadQueue.indexOf(id)>=0)return;
   if(realLoadFailed[id]&&!realLoadPriority(id))return;
+  if(bootHeroOnly&&id!==BOOT_HERO){
+    if(realLoadQueue.indexOf(id)<0)realLoadQueue.push(id);
+    return;
+  }
   if(Object.keys(realLoadInFlight).length>=REAL_LOAD_MAX){
     if(realLoadPriority(id))realLoadQueue.unshift(id);
     else realLoadQueue.push(id);
@@ -5423,30 +5618,21 @@ function loadRealModel(id,fromQueue){
     },800);
     return;
   }
-  if(!sharedGltfLoader){
-    var dracoLoader=new THREE.DRACOLoader();
-    dracoLoader.setDecoderPath("assets/draco/");
-    dracoLoader.setWorkerLimit(3);
-    /* fetch the decoder in parallel with the first model download
-       instead of after it, so decoding starts the moment the
-       geometry arrives */
-    dracoLoader.preload();
-    sharedGltfLoader=new THREE.GLTFLoader();
-    sharedGltfLoader.setDRACOLoader(dracoLoader);
-    /* log 115: player cars ship Meshopt quant (decode ~10x faster
-       than Draco, triangles unchanged); Draco stays for the Miami
-       map and NPC cars, both decoders coexist on one loader */
-    if(THREE.MeshoptDecoder)sharedGltfLoader.setMeshoptDecoder(THREE.MeshoptDecoder);
-  }
+  ensureGltfLoader();
   realLoadInFlight[id]=1;
   bootCarState(id,"loading");
   var lastPct=-1;
   try{
-    sharedGltfLoader.load(cfg.url,function(gltf){
+    loadGlb(cfg.url,cfg.bytes,
+      id===BOOT_HERO?"high":"low",function(gltf){
       delete realLoadInFlight[id];
       realLoadTries[id]=0;realLoadFailed[id]=0;
       realTemplates[id]=gltf.scene;
+      if(id===BOOT_HERO)
+        loadStats.heroDoneAt=performance.now()-loadStats.t0;
       bootCarState(id,"done");
+      if(id!==BOOT_HERO&&typeof scheduleIdlePrewarm==="function")
+        scheduleIdlePrewarm(id);
       if(el&&typeof S!=="undefined"&&S.choice===id)
         el.style.display="none";
       if(carMeshes[id])attachRealModel(carMeshes[id],id);
@@ -5491,19 +5677,21 @@ function retryRealModel(id){
   if(realLoadFailed[id]){realLoadFailed[id]=0;realLoadTries[id]=0;}
   loadRealModel(id);
 }
-/* ---- staged boot (log 114): stage 1 gates the garage on the
-   seven player cars only (parallel downloads + their texture
-   prewarm + synthesised audio buffers), so the garage opens as
-   soon as the cars the player can pick are ready. Stage 2 then
-   loads the three tracks' dressing, the Miami map and the NPC
-   cars in the background, prewarming their textures at idle;
-   entering a race / open mode before stage 2 finishes shows a
-   small progress bar and waits, so nothing ever shows white.
+/* ---- staged boot (log114, slimmed log126): the garage gate
+   waits only for the hero car + its texture prewarm (~4MB,
+   was all seven cars ~35MB). The other six cars keep
+   downloading behind the garage (lift-bay display cars pop
+   in as they land, switching to a pending car shows its
+   loading notice); stage 2 (track dressing, Miami, NPC
+   cars) starts once the seven are in — or immediately when
+   a race / open entry asks for it — so background work never
+   fights the cars for bandwidth or hitches the garage.
+   Entering a mode before stage 2 finishes shows a small
+   progress bar and waits, so nothing ever shows white.
    Progress is real bytes (each GLB weighted by file size). ---- */
-var BOOT_BYTES={},BOOT_TASK_IDS=[],STAGE2_TASK_IDS=[];
+var BOOT_BYTES={},BOOT_TASK_IDS=[BOOT_HERO],STAGE2_TASK_IDS=[];
 CAR_ORDER.forEach(function(id){
   BOOT_BYTES[id]=(REAL_MODELS[id]&&REAL_MODELS[id].bytes)||1;
-  BOOT_TASK_IDS.push(id);
 });
 Object.keys(NPC_MODELS).forEach(function(id){
   BOOT_BYTES["npc:"+id]=NPC_MODELS[id].bytes||1;
@@ -5525,14 +5713,10 @@ function bootTotalBytes(){
 }
 function bootStageText(){
   if(bootGate.finished)
-    return "车辆就绪 · 赛道与地图后台加载中";
-  if(bootGate.phase==="gpu"){
-    return "第一阶段 · 预热当前车辆贴图";
-  }
-  var done=CAR_ORDER.filter(function(id){
-    return bootGate.state[id]==="done"||
-      bootGate.state[id]==="failed";}).length;
-  return "第一阶段 · 加载车辆 "+done+"/7（并行下载）";
+    return "车辆就绪 · 其余车辆与赛道后台加载中";
+  if(bootGate.phase==="gpu")
+    return "预热当前车辆贴图";
+  return "加载当前车辆 · 其余后台补齐";
 }
 /* loading display: real byte progress + stage text */
 function bootRender(){
@@ -5585,12 +5769,20 @@ function bootTaskState(id,state){
   bootRender();
   renderStage2Wait();
   if(bootGate.active)bootAdvance();
+  if(stage2AfterCars&&bootSettled(CAR_ORDER)){
+    stage2AfterCars=false;startStage2();
+  }
   checkStage2Wait();
 }
+var stage2AfterCars=false;
 function bootCarState(id,state){
-  if(state==="done"){
-    /* prebuild the mesh now (clone + attach) while the loading
-       screen is up, so the first switch to this car is free */
+  if(id===BOOT_HERO&&(state==="done"||state==="failed"))
+    releaseHeroGate(); /* pipe opens for the other six */
+  if(state==="done"&&id===BOOT_HERO){
+    /* hero prebuilds now so the garage's first frame is free;
+       background cars prebuild at idle (scheduleIdlePrewarm) —
+       cloning a 500-mesh car in the frame its download lands
+       was a visible garage hitch (log127) */
     try{getCarMesh(id);}catch(e){}
   }
   bootTaskState(id,state);
@@ -5598,7 +5790,7 @@ function bootCarState(id,state){
 /* stage 1 phase machine: cars -> car texture prewarm -> garage */
 function bootAdvance(){
   if(!bootGate.active||bootGate.finished)return;
-  if(bootGate.phase==="cars"&&bootSettled(CAR_ORDER)){
+  if(bootGate.phase==="cars"&&bootSettled([BOOT_HERO])){
     bootGate.phase="gpu";
     bootGate.state.gpu="loading";
     bootRender();
@@ -5618,6 +5810,8 @@ function bootAdvance(){
 function finishBootGate(){
   if(bootGate.finished)return;
   bootGate.finished=true;bootGate.ready=true;
+  loadStats.gateDoneAt=performance.now()-loadStats.t0;
+  releaseHeroGate();
   if(bootGate.watchdog)clearInterval(bootGate.watchdog);
   bootRender(); /* final 100% frame */
   try{initAudio();}catch(e){} /* synth buffers ready; the
@@ -5628,15 +5822,21 @@ function finishBootGate(){
   CAR_ORDER.forEach(function(id){
     if(!realTemplates[id])scheduleBootRetry(id,0);
   });
-  startStage2();
-  /* remaining player cars prewarm at idle in the garage */
-  CAR_ORDER.filter(function(id){return id!==S.choice;})
-    .forEach(function(id,i){
-      setTimeout(function(){
-        if(S.mode==="menu"||S.mode==="tune"||S.mode==="lobby")
-          try{prewarmCarMaterials(id);}catch(e){}
-      },600+i*700);
-    });
+  /* stage 2 waits for the seven cars (bandwidth + garage
+     smoothness), unless a mode entry forces it sooner via
+     ensureStage2; a 25s fallback covers a car stuck retrying */
+  if(bootSettled(CAR_ORDER))startStage2();
+  else{
+    stage2AfterCars=true;
+    setTimeout(function(){
+      if(stage2AfterCars){stage2AfterCars=false;startStage2();}
+    },25000);
+  }
+  /* cars already in prewarm at idle in the garage; the rest
+     prewarm at idle as they land (loadRealModel onload) */
+  CAR_ORDER.forEach(function(id){
+    if(id!==S.choice&&realTemplates[id])scheduleIdlePrewarm(id);
+  });
   backgroundWorldStarted=true;
   /* start screen may still be up: glow the button and wait for
      the tap; if the player already tapped, go straight in */
@@ -5939,9 +6139,10 @@ function renderStage2Wait(){
 /* gate a mode entry on stage 2: instant when the background
    load already finished, otherwise a small progress bar */
 function ensureStage2(kind,cb){
+  stage2AfterCars=false;
   if(!STAGE2.started)startStage2();
-  retryRealModel(S.choice);
-  if(kind==="race")retryRealModel(S.rivalChoice);
+  promoteRealLoad(S.choice);
+  if(kind==="race")promoteRealLoad(S.rivalChoice);
   if(stage2Ready(kind)){cb();return;}
   if(STAGE2.waitKind)return; /* one wait at a time */
   STAGE2.waitKind=kind;STAGE2.waitCb=cb;
@@ -6165,12 +6366,11 @@ function scheduleBootRetry(id,round){
   },round===0?4000:25000);
 }
 /* stall watchdog: a download that hangs without erroring must
-   not lock the player out forever — after 90s with no progress
-   of any kind (bytes, phase steps, GPU batches), open the gate
-   and let background retries finish */
+   not lock the player out forever — after 45s with no progress
+   of any kind, open the gate and let background retries finish */
 bootGate.watchdog=setInterval(function(){
   if(!bootGate.active){clearInterval(bootGate.watchdog);return;}
-  if(performance.now()-bootGate.lastProgressAt>90000){
+  if(performance.now()-bootGate.lastProgressAt>45000){
     BOOT_TASK_IDS.forEach(function(id){
       if(bootGate.state[id]!=="done"){
         bootGate.state[id]="failed";bootGate.frac[id]=1;
@@ -6236,7 +6436,7 @@ function attachRawModel(car,id){
         transparent:c.transparent,opacity:c.opacity,
         roughness:c.roughness,metalness:c.metalness,
         envMapIntensity:c.envMapIntensity,
-        transmission:("transmission" in c)?c.transmission:0};
+        transmission:0}; /* log127: see rawMat tail */
       mats.lamp.push(c);
     }else if(/carbon/i.test(mn)){
       /* original carbon parts (wing, splitter, diffuser, hood):
@@ -6355,6 +6555,17 @@ function attachRawModel(car,id){
          !/chrome|mirror/i.test(mn))
         c.roughness=0.25;
     }
+    /* log127 frame-rate: shipped lamp/window glass carries
+       KHR_materials_transmission, and three.js answers ANY
+       visible transmissive material by rendering the whole
+       opaque scene a second time into a transmission target
+       — a full extra scene pass every frame for a few cm2 of
+       lens (default rival Supra, R34/NSX/911 lamps, garage
+       display R34). The lens keeps its shipped colour,
+       emissive, opacity and env reflection as a plain
+       transparent material; only the scene-behind-the-lens
+       refraction sample goes, invisible at night. */
+    if("transmission" in c)c.transmission=0;
     [c.map,c.normalMap,c.roughnessMap,c.metalnessMap,c.emissiveMap]
       .forEach(function(t){if(t)t.anisotropy=MAX_ANISO;});
     matCache[key]=c;return c;
@@ -6459,6 +6670,20 @@ function attachRawModel(car,id){
   if(modelWheels.length)
     car.userData.baseWheelR=modelWheels[0].userData.radius*scale;
   car.userData.body.add(group);
+  /* log127: model internals never move relative to the body
+     (only wheel steer/spin pivots animate) — freeze their
+     local matrices so a 500-1000 mesh car (Supra/Huracan)
+     stops paying a compose per node per frame */
+  var animated={};
+  modelWheels.forEach(function(w){
+    animated[w.uuid]=1;
+    if(w.userData.spin)animated[w.userData.spin.uuid]=1;
+  });
+  group.traverse(function(o){
+    if(!animated[o.uuid]){
+      o.updateMatrix();o.matrixAutoUpdate=false;
+    }
+  });
   alignHeadBeams(car);
   if(typeof tunes!=="undefined"&&tunes[id]){
     var tuneCfg=tunes[id];
@@ -6762,6 +6987,20 @@ function attachRealModel(car,id){
   car.userData.realAero=aero;
   car.userData.modelWheels=modelWheels;
   car.userData.body.add(group);
+  /* log127: model internals never move relative to the body
+     (only wheel steer/spin pivots animate) — freeze their
+     local matrices so a 500-1000 mesh car (Supra/Huracan)
+     stops paying a compose per node per frame */
+  var animated={};
+  modelWheels.forEach(function(w){
+    animated[w.uuid]=1;
+    if(w.userData.spin)animated[w.userData.spin.uuid]=1;
+  });
+  group.traverse(function(o){
+    if(!animated[o.uuid]){
+      o.updateMatrix();o.matrixAutoUpdate=false;
+    }
+  });
   alignHeadBeams(car);
   if(typeof tunes!=="undefined"&&tunes[id]){
     var tuneCfg=tunes[id];
@@ -6887,7 +7126,7 @@ function syncRealModel(car,cfg){
         m.depthWrite=!o.transparent;
         m.roughness=o.roughness;m.metalness=o.metalness;
         m.envMapIntensity=o.envMapIntensity;
-        if("transmission" in m)m.transmission=o.transmission;
+        if("transmission" in m)m.transmission=0;
       }
       if(m.userData.lampKind==="tail")
         m.userData.tailBaseI=m.emissiveIntensity;
@@ -7171,6 +7410,9 @@ function playerMesh(){return getCarMesh(S.choice);}
 function rivalMesh(){return getCarMesh(S.rivalChoice);}
 function playerCfg(){return tunes[S.choice];}
 function assignCars(forceNewRival){
+  if(realTemplates[S.choice]){
+    var fd=$("fdLoading");if(fd)fd.style.display="none";
+  }
   retryRealModel(S.choice);
   if(S.rivalChoice)retryRealModel(S.rivalChoice);
   if(MP.active){
@@ -8397,8 +8639,9 @@ function updateCamera(dt){
       /* background-drag camera orbit with release inertia; a
          car swap eases the camera back to the hero angle so
          the reveal is framed as choreographed */
-      var camDragging=Object.values(tunePointers).some(
-        function(p){return p.kind==="cam";});
+      var camDragging=false;
+      for(var pk in tunePointers)
+        if(tunePointers[pk].kind==="cam"){camDragging=true;break;}
       if(swapAnim){
         var wrapped=Math.atan2(Math.sin(S.menuOrbit),
           Math.cos(S.menuOrbit));
@@ -8555,6 +8798,15 @@ function drawDial(cv,kmh,rpm01,nitro01,gear){
   shown+=(kmh-shown)*0.22; /* needle smoothing */
   if(Math.abs(kmh-shown)<0.05)shown=kmh;
   cv._shown=shown;
+  /* log127: the 336px dial (shadow-blurred arcs) was redrawn
+     every frame; skip when nothing visible moved — under
+     ~1km/h of needle travel on an 84px dial is sub-degree */
+  var last=cv._drawn;
+  if(last&&Math.abs(shown-last.kmh)<0.9&&
+     Math.abs(rpm01-last.rpm)<0.01&&
+     Math.abs((nitro01||0)-last.nitro)<0.01&&
+     gear===last.gear)return;
+  cv._drawn={kmh:shown,rpm:rpm01,nitro:nitro01||0,gear:gear};
   c.clearRect(0,0,size,size);
   c.drawImage(dialFace(size),0,0);
   function ang(v){return (135+270*clamp(v,0,320)/320)*Math.PI/180;}
@@ -9622,7 +9874,7 @@ function mpOnData(msg){
         if(CARS[msg.choice]){
           MP.remoteChoice=msg.choice;
           MP.remoteTune=mpSanitizeTune(msg.choice,msg.tune);
-          loadRealModel(msg.choice);
+          promoteRealLoad(msg.choice);
           mpRemoteMesh(); /* preload the remote car */
         }
         MP.remoteReady=!!msg.ready;
@@ -9823,8 +10075,8 @@ function mpScheduleStart(delay){
 function mpStartRace(){
   if(!realTemplates[S.choice]||
      (MP.remoteChoice&&!realTemplates[MP.remoteChoice])){
-    loadRealModel(S.choice);
-    if(MP.remoteChoice)loadRealModel(MP.remoteChoice);
+    promoteRealLoad(S.choice);
+    if(MP.remoteChoice)promoteRealLoad(MP.remoteChoice);
     MP.startTimer=setTimeout(function(){
       if(MP.active&&MP.connected)mpStartRace();
     },500);
@@ -10035,15 +10287,17 @@ buildCards();buildTuneStats();assignCars(false);resetRace();
 document.body.dataset.mode="menu";
 /* city dressing builds just after first paint so the page opens fast */
 S.p.s=0;S.p.lat=0;S.p.v=0;S.r.s=15;S.r.lat=-3.7;S.r.v=0;S.r.steer=0;
-/* stage 1: the seven player cars download in parallel (hero /
-   rival first in the queue); the garage opens when they are
-   decoded + prewarmed (or a car has exhausted its retries and
-   continues in the background) */
+/* log126: hero car downloads alone and gates the garage;
+   the other six fill in behind it (see bootHeroOnly) */
 bootRender();
-loadRealModel(S.choice);loadRealModel(S.rivalChoice);
-CAR_ORDER.filter(function(id){
-  return id!==S.choice&&id!==S.rivalChoice;
-}).forEach(function(id){loadRealModel(id);});
+/* log126: hero first and alone; the rest queue in the order
+   the garage/race wants them (rival, lift-bay display cars,
+   then smallest-first, the 8.5MB GT-R last) */
+loadRealModel(S.choice);
+[S.rivalChoice,"r34","huracan","nsx","p911","gtr"]
+  .forEach(function(id){
+    if(id!==S.choice)loadRealModel(id);
+  });
 /* stage 2 (NPC cars, Miami, track dressing, traffic, texture
    prewarm) starts in the background the moment stage 1 opens
    the garage — see startStage2 */
@@ -10412,6 +10666,34 @@ function finishSwapNow(){
    between, so it is never seen. Tune state is applied first
    so material defines match the reveal exactly. */
 var swapWarmed={};
+/* background cars build + prewarm one at a time at idle, only
+   while the garage is up: cloning a several-hundred-mesh car
+   and uploading its textures in the frame its download lands
+   (or mid-race) was a visible hitch. Switching to a car that
+   has not been through here still prewarms synchronously in
+   requestCarSwitch, so no car ever shows white. */
+var idlePrewarmQueue=[],idlePrewarmBusy=false;
+function scheduleIdlePrewarm(id){
+  if(swapWarmed[id]||idlePrewarmQueue.indexOf(id)>=0)return;
+  idlePrewarmQueue.push(id);pumpIdlePrewarm();
+}
+function pumpIdlePrewarm(){
+  if(idlePrewarmBusy||!idlePrewarmQueue.length)return;
+  idlePrewarmBusy=true;
+  var run=function(){
+    idlePrewarmBusy=false;
+    if(S.mode!=="menu"&&S.mode!=="tune"&&S.mode!=="lobby"){
+      setTimeout(pumpIdlePrewarm,3000);return;
+    }
+    var id=idlePrewarmQueue.shift();
+    if(id&&realTemplates[id])
+      try{getCarMesh(id);prewarmCarMaterials(id);}catch(e){}
+    if(idlePrewarmQueue.length)pumpIdlePrewarm();
+  };
+  if(window.requestIdleCallback)
+    requestIdleCallback(run,{timeout:2500});
+  else setTimeout(run,400);
+}
 function prewarmCarMaterials(id){
   if(swapWarmed[id])return;
   try{
@@ -10472,8 +10754,8 @@ function prewarmCarMaterials(id){
 /* stagger-prewarm every car at idle after boot so even the
    first tap on each car is compile-free */
 function prewarmAllCarsIdle(){
-  CAR_ORDER.forEach(function(id,i){
-    setTimeout(function(){prewarmCarMaterials(id);},350+i*300);
+  CAR_ORDER.forEach(function(id){
+    if(realTemplates[id])scheduleIdlePrewarm(id);
   });
 }
 function requestCarSwitch(targetId,dir){
@@ -10481,6 +10763,17 @@ function requestCarSwitch(targetId,dir){
      bootGate.active)return;
   try{localStorage.setItem("wangan-last-car",targetId);}catch(e){}
   initAudio();
+  /* log126: the target may still be downloading behind the
+     garage — jump it to the front of the queue and say so;
+     the notice clears when its model lands (loadRealModel) */
+  if(!realTemplates[targetId]){
+    promoteRealLoad(targetId);
+    var fd=$("fdLoading");
+    if(fd){fd.style.display="block";
+      fd.textContent=CARS[targetId].model+" 真模型加载中…";}
+  }else{
+    var fd2=$("fdLoading");if(fd2)fd2.style.display="none";
+  }
   if(REDUCED||!garageMode||S.mode!=="menu"){
     S.choice=targetId;turntableHome();assignCars(true);
     beep(660,0.09,"square",0.1);
@@ -11621,8 +11914,21 @@ function buildGarage(){
    templates with flat baked colours, merged to a handful of draw
    calls. Added when their model finishes loading; released with
    the rest of the garage on entering the track. */
-var garageDisplay={};
+var garageDisplay={},garageDisplayScheduled=false;
 function addGarageDisplayCars(){
+  /* cloning + merging a lift-bay car is heavy; do it at idle
+     so a download landing never hitches the garage (log127) */
+  if(garageDisplayScheduled)return;
+  garageDisplayScheduled=true;
+  var run=function(){
+    garageDisplayScheduled=false;
+    addGarageDisplayCarsNow();
+  };
+  if(window.requestIdleCallback)
+    requestIdleCallback(run,{timeout:2000});
+  else setTimeout(run,300);
+}
+function addGarageDisplayCarsNow(){
   if(!garageGroup)return;
   [["r34",-9.6,0x2a5ac8],["huracan",9.6,0x37b24a]].forEach(function(slot){
     var id=slot[0];
@@ -11638,6 +11944,7 @@ function addGarageDisplayCars(){
       /* lamps keep their shipped look on the lift cars too */
       if(/light|lamp/i.test(mn)){
         o.material=o.material.clone();
+        if("transmission" in o.material)o.material.transmission=0;
         o.material.userData.keepMap=true;return;
       }
       if(mn==="glass"||mn.indexOf("Window_Material")>=0||
@@ -11669,6 +11976,8 @@ function addGarageDisplayCars(){
     holder.position.set(slot[1]+centre.x*dScale,
       1.06-bbox.min.y*dScale,6.2+centre.z*dScale);
     mergeChildren(holder);
+    holder.traverse(function(o){
+      o.updateMatrix();o.matrixAutoUpdate=false;});
     garageGroup.add(holder);
     garageDisplay[id]=holder;
   });
@@ -11689,17 +11998,32 @@ function disposeGarage(){
   garageGroup=null;garageDoorFront=null;
   garageLamps=[];garageSignMat=null;
 }
+var worldHideCache=null,worldHideLen=-1;
 function setWorldVisible(on){
   /* trackProps + skyObjs included: the city dressing builds on
      timers AFTER the garage opens, and recycleWorld re-shows by
      distance — without these (and the per-frame re-hide in the
-     garage) city building facades leaked in as the garage wall */
-  [segments,buildings,streetBuildings,signs,lamps,gantries,
-   trackProps,skyObjs,roadSigns,skylinePanels,fogBands].forEach(
-    function(list){list.forEach(function(o){o.visible=on;});});
+     garage) city building facades leaked in as the garage wall.
+     log127: flat cached list, no per-frame array/closures. */
+  var lists=[segments,buildings,streetBuildings,signs,lamps,
+    gantries,trackProps,skyObjs,roadSigns,skylinePanels,fogBands];
+  var total=0,i,j;
+  for(i=0;i<lists.length;i++)total+=lists[i].length;
+  if(total!==worldHideLen){
+    worldHideLen=total;worldHideCache=[];
+    for(i=0;i<lists.length;i++)
+      for(j=0;j<lists[i].length;j++)
+        worldHideCache.push(lists[i][j]);
+  }
+  for(i=0;i<worldHideCache.length;i++)
+    if(worldHideCache[i].visible!==on)
+      worldHideCache[i].visible=on;
   finishGate.visible=on;startStrip.visible=on;
-  traffic.forEach(function(t){if(t.mesh)t.mesh.visible=on&&
-    Math.abs(t.s-S.p.s)<VIEW_DIST.traffic;});
+  for(i=0;i<traffic.length;i++){
+    var t=traffic[i];
+    if(t.mesh)t.mesh.visible=on&&
+      Math.abs(t.s-S.p.s)<VIEW_DIST.traffic;
+  }
 }
 function setGarageMode(on){
   garageMode=on;
@@ -11869,18 +12193,12 @@ function buildOpenCity(){
   OPEN.mapDayImg.onerror=function(){miamiPart("mapDay",false);};
   OPEN.mapDayImg.src="assets/miami_minimap_day_v1.png";
   /* map model */
-  if(!sharedGltfLoader){
-    sharedGltfLoader=new THREE.GLTFLoader();
-    var dl=new THREE.DRACOLoader();
-    dl.setDecoderPath("assets/draco/");
-    sharedGltfLoader.setDRACOLoader(dl);
-    if(THREE.MeshoptDecoder)sharedGltfLoader.setMeshoptDecoder(THREE.MeshoptDecoder);
-  }
+  ensureGltfLoader();
   /* v2: textures re-encoded WebP -> JPEG (same 512px pixels);
      the WebP decode path left some buildings white on desktop */
   /* v3: Draco geometry + lossy-recompressed scenery textures
      (5.3MB -> 0.63MB); vehicle models stay lossless */
-  sharedGltfLoader.load("assets/miami_map_v3.glb",function(gltf){
+  loadGlb("assets/miami_map_v3.glb",634248,"low",function(gltf){
     var winTex=makeTex(128,256,function(c,w,h){
       c.fillStyle="#000";c.fillRect(0,0,w,h);
       var rnd=openRand(777);
@@ -11904,6 +12222,11 @@ function buildOpenCity(){
         m.emissiveMap=winTex;m.emissiveIntensity=0.55;
       }
       if(m.map)m.map.anisotropy=MAX_ANISO;
+    });
+    gltf.scene.traverse(function(o){
+      if(o.material&&"transmission" in o.material)
+        o.material.transmission=0;
+      o.updateMatrix();o.matrixAutoUpdate=false;
     });
     g.add(gltf.scene);
     if(OPEN.day&&typeof applyMiamiDayMats==="function")
@@ -12156,7 +12479,13 @@ function stepOpen(dt){
     openNpcFuture(n,v*0.7,n.fut1);
     openNpcFuture(n,v*1.4,n.fut2);
   });
+  /* log127: follow/yield decisions stagger over 3 frames
+     (a third of the 28x27 pair checks per frame, dt scaled
+     to match); pose integration below still runs every
+     frame, so motion stays smooth */
   OPEN.npcs.forEach(function(n){
+    if((frameCount+n.idx)%3!==0)return;
+    var ddt=dt*3;
     var target=n.speed,crossTarget=n.speed;
     function limitFor(ox,oz,oy,ovel,cross){
       if(Math.abs(oy-n.y)>2.2)return;
@@ -12192,10 +12521,10 @@ function stepOpen(dt){
     if(n.wait>2&&crossTarget<target)want=Math.min(target,2);
     n.braking=want<n.cur-0.4;
     var dv=want-n.cur;
-    n.cur+=clamp(dv,(dv>0?-2.4:-7.5)*dt,(dv>0?2.4:7.5)*dt);
+    n.cur+=clamp(dv,(dv>0?-2.4:-7.5)*ddt,(dv>0?2.4:7.5)*ddt);
     if(n.cur<0)n.cur=0;
     if(crossTarget>=target)n.wait=0;
-    else if(n.cur<0.4&&want<0.4)n.wait+=dt;
+    else if(n.cur<0.4&&want<0.4)n.wait+=ddt;
   });
   OPEN.npcs.forEach(function(n){
     n.t=(n.t+n.cur*dt)%n.total;
@@ -12679,6 +13008,12 @@ function applyQuality(){
     });
   }
   moonLight.castShadow=wantShadow;
+  /* log127: shadow map updates are scheduled in frame()
+     (half rate at night / in the garage) instead of every
+     render — see the render tail of frame() */
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
+  if(typeof DRS!=="undefined"&&DRS)DRS.level=0;
   var mapSize=2048;
   if(moonLight.shadow.mapSize.x!==mapSize){
     moonLight.shadow.mapSize.set(mapSize,mapSize);
@@ -12696,6 +13031,36 @@ function applyQuality(){
   if(garageMode)setWorldVisible(false);
 }
 var frameCount=0,frameTimeEma=16;
+/* log127 dynamic resolution: the quality tier stays locked
+   at the top (log122) — full DPR, 2048 shadows, full light
+   rig — but if frame time stays over budget while driving,
+   the render scale steps down briefly (2.0 -> 1.7 -> 1.44
+   -> 1.2 effective DPR) and steps back up as soon as there
+   is headroom again. Garage/menu always render full scale.
+   Hysteresis + cooldown keep it from oscillating. */
+var DRS={level:0,scales:[1,0.85,0.72,0.6],lastChange:0,evalAt:0};
+function drsApply(){
+  var base=Math.min(window.devicePixelRatio||1,pixelRatioCap);
+  renderer.setPixelRatio(base*DRS.scales[DRS.level]);
+  resize();
+}
+function drsTick(now){
+  if(SOFTWARE_GL||S.paused)return;
+  var driving=S.mode==="race"||S.mode==="open"||
+    S.mode==="count"||S.mode==="finished";
+  if(!driving){
+    if(DRS.level>0){DRS.level=0;drsApply();}
+    return;
+  }
+  if(now-DRS.lastChange<2500||frameCount<DRS.evalAt)return;
+  if(frameTimeEma>19.5&&DRS.level<DRS.scales.length-1){
+    DRS.level++;DRS.lastChange=now;DRS.evalAt=frameCount+90;
+    frameTimeEma=16.7;drsApply();
+  }else if(frameTimeEma<13.2&&DRS.level>0){
+    DRS.level--;DRS.lastChange=now;DRS.evalAt=frameCount+180;
+    frameTimeEma=16.7;drsApply();
+  }
+}
 function frame(now){
   requestAnimationFrame(frame);
   if(SOFTWARE_GL&&now-lastT<33)return; /* audit/software GL: 30fps cap */
@@ -12704,6 +13069,7 @@ function frame(now){
     var dt=Math.min(rawDt/1000,0.05);lastT=now;
     frameCount++;
     if(rawDt>0&&rawDt<250)frameTimeEma=frameTimeEma*0.95+rawDt*0.05;
+    drsTick(now);
     if(!S.paused){
       if(S.mode==="count"){
         var prev=Math.ceil(S.count);
@@ -12760,17 +13126,21 @@ function frame(now){
         syncCar(rivalGroup,MP.active&&MP.remoteChoice?mpRemoteMesh():rivalMesh(),S.r,dt);
         if(garageMode)updateTurntable(dt);
       }
-      if(!garageMode&&S.mode!=="open")traffic.forEach(function(t){
-        if(!t.mesh)return;
-        t.mesh.visible=Math.abs(t.s-S.p.s)<VIEW_DIST.traffic;
-        if(!t.mesh.visible)return;
-        var yaw=placeOnRoad(t.mesh,t.s,t.lat,0);
-        t.mesh.rotation.order="YXZ";
-        t.mesh.rotation.y=yaw;
-        t.mesh.rotation.x=roadPitch(t.s);
-        t.mesh.userData.wheels.forEach(function(w){
-          w.userData.spin.rotation.x-=t.speed/t.mesh.userData.wheelR*dt;});
-      });
+      if(!garageMode&&S.mode!=="open")
+        for(var ti=0;ti<traffic.length;ti++){
+          var t=traffic[ti];
+          if(!t.mesh)continue;
+          t.mesh.visible=Math.abs(t.s-S.p.s)<VIEW_DIST.traffic;
+          if(!t.mesh.visible)continue;
+          var yaw=placeOnRoad(t.mesh,t.s,t.lat,0);
+          t.mesh.rotation.order="YXZ";
+          t.mesh.rotation.y=yaw;
+          t.mesh.rotation.x=roadPitch(t.s);
+          var tw=t.mesh.userData.wheels;
+          for(var wi=0;wi<tw.length;wi++)
+            tw[wi].userData.spin.rotation.x-=
+              t.speed/t.mesh.userData.wheelR*dt;
+        }
       if(!garageMode&&S.mode!=="open")recycleWorld(S.p.s);
       updateShutter(dt);
       updateCamera(dt);
@@ -12785,6 +13155,15 @@ function frame(now){
         moonLight.position.set(sp2.x-28,sp2.y+52,sp2.z-38);
       moonLight.target.position.copy(sp2);
       moonLight.target.updateMatrixWorld();
+      /* log127: re-render the 2048 shadow map every second
+         frame (every frame in open-city day, where building
+         shadows must track exactly). At night / in the garage
+         the casters are the cars and the light follows the
+         hero, so a one-frame-old map stays glued under the
+         car while halving a ~0.5M-tri shadow pass. */
+      var shadowEvery=(S.mode==="open"&&OPEN.day)?1:2;
+      if(frameCount%shadowEvery===0||frameCount<3)
+        renderer.shadowMap.needsUpdate=true;
     }
     renderer.render(scene,camera);
   }catch(err){
@@ -12806,7 +13185,13 @@ window.__shuto={S:S,traffic:traffic,renderer:renderer,scene:scene,
   swapState:function(){return {active:!!swapAnim,camK:swapCamK,
     bootActive:bootGate.active};},
   shutter:SHUTTER,endShutterEntry:endShutterEntry,
-  startShutterEntry:startShutterEntry}; /* harness/debug handle */
+  startShutterEntry:startShutterEntry,
+  loadStats:loadStats,DRS:DRS,
+  frameStats:function(){return{frameCount:frameCount,
+    emaMs:frameTimeEma,drsLevel:DRS.level,
+    calls:renderer.info.render.calls,
+    tris:renderer.info.render.triangles};}};
+  /* harness/debug handle */
 applyQuality(); /* fixed top tier (log122) */
 setGarageMode(true); /* open in the garage */
 setTimeout(function(){requestAnimationFrame(frame);},0);
