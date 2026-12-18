@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>股票模拟器</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0b0f1a;color:#e8ecf4;padding-bottom:64px}
+header{padding:14px 16px 8px;display:flex;justify-content:space-between;align-items:baseline}
+h1{font-size:20px;margin:0}.sub{color:#8b94a7;font-size:12px}
+.card{background:#151b2c;border:1px solid #232c44;border-radius:14px;margin:10px 12px;padding:14px}
+.assets{display:flex;gap:10px}.assets div{flex:1}.assets .v{font-size:19px;font-weight:700}.assets .k{color:#8b94a7;font-size:12px}
+.up{color:#ff4d4f}.down{color:#2ecc71}.flat{color:#8b94a7}
+.row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #1e2740;cursor:pointer}
+.row:last-child{border-bottom:none}
+.row .nm{flex:1;min-width:0}.row .nm b{font-size:16px}.badge{background:#2a3350;color:#ffd166;font-size:11px;border-radius:6px;padding:1px 6px;margin-left:6px}
+.row .pr{text-align:right}.row .pr b{font-size:16px}.row .pr span{display:block;font-size:12px}
+canvas.spark{width:64px;height:28px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#10162a;border-top:1px solid #232c44;display:flex;z-index:5}
+nav button{flex:1;background:none;border:none;color:#8b94a7;font-size:14px;padding:12px 0 calc(12px + env(safe-area-inset-bottom))}
+nav button.on{color:#ffd166;font-weight:700}
+button.btn{background:#ffd166;color:#1a1405;border:none;border-radius:10px;padding:12px;font-size:16px;font-weight:700;width:100%}
+.chips{display:flex;gap:8px;margin:10px 0}.chips button{flex:1;background:#232c44;color:#e8ecf4;border:1px solid #33406a;border-radius:9px;padding:9px 0;font-size:14px}
+.chips button.on{background:#ffd166;color:#1a1405;font-weight:700}
+input[type=number]{width:100%;background:#0b0f1a;border:1px solid #33406a;color:#fff;border-radius:10px;padding:12px;font-size:18px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:flex-end;z-index:9}
+.modal.show{display:flex}.sheet{background:#151b2c;width:100%;border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet .line{display:flex;justify-content:space-between;padding:7px 0;color:#c6cddc}
+.seg{display:flex;gap:8px;margin:8px 0}.seg button{flex:1;background:#232c44;color:#c6cddc;border:none;border-radius:9px;padding:8px}
+.seg button.on{background:#ffd166;color:#1a1405;font-weight:700}
+.news{padding:12px 14px;border-bottom:1px solid #1e2740;cursor:pointer}.news small{color:#8b94a7}
+.guide p{line-height:1.7;color:#c6cddc}.guide h3{margin:16px 0 4px}
+.back{color:#ffd166;background:none;border:none;font-size:15px;padding:0}
+#chart{width:100%;height:220px}
+.limitTag{font-size:11px;border-radius:5px;padding:1px 5px;margin-left:6px}
+.lt-up{background:#ff4d4f;color:#fff}.lt-down{background:#2ecc71;color:#06281a}
+</style></head><body>
+<header><h1>股票模拟器</h1><span class="sub" id="dayInfo"></span></header>
+<div id="app"></div>
+<nav id="nav"></nav>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<script>
+"use strict";
+const DEFS=[
+["湾岸汽车","汽车",86.5,.009],["转子动力","汽车",42.3,.012],["奶蛙传媒","传媒",18.6,.014],
+["疾风游戏","游戏",65.2,.013],["紫电出行","出行",27.8,.011],["云端芯片","科技",158.4,.012],
+["峡谷电竞","游戏",33.9,.015],["奶茶大王","消费",12.4,.010],["星际火箭","航天",338.0,.014],
+["康药健康","医药",54.7,.008],["极速快递","物流",21.5,.009],["青山新能源","新能源",73.1,.011]];
+const GOOD=["新产品大卖，订单排到明年","拿下大客户，业绩超预期","新技术突破，机构集体看好","财报亮眼，利润大涨","签下海外大单","产品口碑爆了，销量翻倍"];
+const BAD=["产品被曝质量问题","大客户跑了，订单大减","财报不及预期","被监管约谈","原材料涨价，利润被挤压","高管突然离职，市场慌了"];
+const KEY="stock-sim-v1";const DAY_MS=5*60*1000,TICK=4000;
+let S;
+function seed(){return{cash:100000,holdings:{},trades:[],news:[],day:1,dayStart:Date.now(),
+ stocks:DEFS.map(d=>({name:d[0],sector:d[1],price:d[2],open:d[2],vol:d[3],hist:[d[2]],candles:[],cur:null}))};}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);if(S&&S.stocks&&S.stocks.length===12)return;}}catch(e){}S=seed();save();}
+load();
+let tab="market",detail=null,chartMode="line",sharesInput=0,pending=null;
+const $=id=>document.getElementById(id);
+const fmt=n=>"¥"+n.toLocaleString("zh-CN",{maximumFractionDigits:2,minimumFractionDigits:2});
+const pct=s=>(s.price-s.open)/s.open*100;
+const limitUp=s=>+(s.open*1.1).toFixed(2),limitDown=s=>+(s.open*0.9).toFixed(2);
+const atUp=s=>s.price>=limitUp(s)-1e-9,atDown=s=>s.price<=limitDown(s)+1e-9;
+function totalAssets(){let t=S.cash;for(const n in S.holdings){const s=S.stocks.find(x=>x.name===n);if(s)t+=S.holdings[n].shares*s.price;}return t;}
+function tick(){
+ const now=Date.now();
+ if(now-S.dayStart>=DAY_MS){S.day++;S.dayStart=now;S.stocks.forEach(s=>{s.open=s.price;});
+  pushNews(null,"第"+S.day+"个交易日开盘，涨跌幅重新计算",0);}
+ // news event ~ every ~40s
+ if(Math.random()<0.1){const s=S.stocks[Math.floor(Math.random()*12)];const good=Math.random()<0.5;
+  const txt=(good?GOOD:BAD)[Math.floor(Math.random()*6)];const impact=(good?1:-1)*(0.02+Math.random()*0.03);
+  s.price=clamp(s,s.price*(1+impact));
+  S.stocks.filter(x=>x!==s&&x.sector===s.sector).forEach(x=>x.price=clamp(x,x.price*(1+impact*0.35)));
+  pushNews(s.name,s.name+"："+txt,good?1:-1);}
+ S.stocks.forEach(s=>{
+  const drift=(s.open-s.price)/s.open*0.004;
+  let ch=(Math.random()*2-1)*s.vol+drift;
+  s.price=clamp(s,+(s.price*(1+ch)).toFixed(2));
+  s.hist.push(s.price);if(s.hist.length>240)s.hist.shift();
+  // candle: 5 ticks = 20s
+  if(!s.cur)s.cur={o:s.price,h:s.price,l:s.price,c:s.price,n:0};
+  s.cur.h=Math.max(s.cur.h,s.price);s.cur.l=Math.min(s.cur.l,s.price);s.cur.c=s.price;s.cur.n++;
+  if(s.cur.n>=5){s.candles.push(s.cur);if(s.candles.length>60)s.candles.shift();s.cur=null;}
+ });
+ save();render();
+}
+function clamp(s,p){return Math.min(limitUp(s),Math.max(limitDown(s),Math.max(0.5,+p.toFixed(2))));}
+function pushNews(sym,text,dir){S.news.unshift({sym,text,dir,t:Date.now()});if(S.news.length>60)S.news.length=60;}
+function cls(v){return v>0.005?"up":v<-0.005?"down":"flat";}
+function render(){
+ const left=Math.max(0,DAY_MS-(Date.now()-S.dayStart));
+ $("dayInfo").textContent="第"+S.day+"天 · 收盘倒计时 "+Math.floor(left/60000)+":"+String(Math.floor(left%60000/1000)).padStart(2,"0");
+ $("nav").innerHTML=[["market","行情"],["hold","持仓"],["news","新闻"],["guide","新手指南"]]
+  .map(t=>'<button class="'+(tab===t[0]?"on":"")+'" onclick="go(\''+t[0]+'\')">'+t[1]+"</button>").join("");
+ if(detail!==null)return renderDetail();
+ if(tab==="market")renderMarket();else if(tab==="hold")renderHold();
+ else if(tab==="news")renderNews();else renderGuide();
+}
+function go(t){tab=t;detail=null;render();}
+function renderMarket(){
+ const tot=totalAssets(),profit=tot-100000;
+ let h='<div class="card assets"><div><div class="k">总资产</div><div class="v">'+fmt(tot)+'</div></div>'+
+ '<div><div class="k">现金</div><div class="v">'+fmt(S.cash)+'</div></div>'+
+ '<div><div class="k">总盈亏</div><div class="v '+cls(profit)+'">'+(profit>=0?"+":"")+fmt(profit)+"</div></div></div>";
+ if(S.news.length)h+='<div class="card" style="padding:10px 14px;font-size:13px;color:#c6cddc">📰 '+esc(S.news[0].text)+"</div>";
+ h+='<div class="card" style="padding:4px 0">';
+ S.stocks.forEach((s,i)=>{const p=pct(s);const hold=S.holdings[s.name];
+  h+='<div class="row" onclick="openDetail('+i+')"><div class="nm"><b>'+s.name+"</b>"+
+   (atUp(s)?'<span class="limitTag lt-up">涨停</span>':atDown(s)?'<span class="limitTag lt-down">跌停</span>':"")+
+   '<div class="sub">'+s.sector+(hold?' · 持有 '+hold.shares+" 股":"")+'</div></div>'+
+   '<canvas class="spark" data-i="'+i+'" width="128" height="56"></canvas>'+
+   '<div class="pr"><b class="'+cls(p)+'">'+s.price.toFixed(2)+'</b><span class="'+cls(p)+'">'+(p>=0?"+":"")+p.toFixed(2)+"%</span></div></div>";});
+ h+="</div>";$("app").innerHTML=h;
+ document.querySelectorAll("canvas.spark").forEach(cv=>drawSpark(cv,S.stocks[+cv.dataset.i]));
+}
+function drawSpark(cv,s){const c=cv.getContext("2d");const d=s.hist.slice(-40);if(d.length<2)return;
+ const mn=Math.min(...d),mx=Math.max(...d),rg=(mx-mn)||1;c.clearRect(0,0,128,56);
+ c.strokeStyle=pct(s)>=0?"#ff4d4f":"#2ecc71";c.lineWidth=2.5;c.beginPath();
+ d.forEach((v,i)=>{const x=i/(d.length-1)*124+2,y=52-(v-mn)/rg*48;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();}
+function openDetail(i){detail=i;const s=S.stocks[i];
+ sharesInput=Math.max(0,Math.floor(S.cash*0.25/s.price));render();}
+function renderDetail(){
+ const s=S.stocks[detail],p=pct(s),hold=S.holdings[s.name];
+ let h='<div class="card"><button class="back" onclick="detail=null;render()">← 返回行情</button>'+
+ '<h2 style="margin:8px 0 2px">'+s.name+' <span class="sub">'+s.sector+"</span>"+
+ (atUp(s)?'<span class="limitTag lt-up">涨停</span>':atDown(s)?'<span class="limitTag lt-down">跌停</span>':"")+"</h2>"+
+ '<div style="font-size:30px;font-weight:800" class="'+cls(p)+'">'+s.price.toFixed(2)+
+ ' <span style="font-size:15px">'+(p>=0?"+":"")+p.toFixed(2)+"%</span></div>"+
+ '<div class="sub">昨收 '+s.open.toFixed(2)+" · 涨停价 "+limitUp(s).toFixed(2)+" · 跌停价 "+limitDown(s).toFixed(2)+"</div>"+
+ '<div class="seg"><button class="'+(chartMode==="line"?"on":"")+'" onclick="chartMode=\'line\';render()">分时线</button>'+
+ '<button class="'+(chartMode==="k"?"on":"")+'" onclick="chartMode=\'k\';render()">K线</button></div>'+
+ '<canvas id="chart" width="720" height="440"></canvas></div>';
+ h+='<div class="card"><div class="sub">可用现金 '+fmt(S.cash)+(hold?" · 持有 "+hold.shares+" 股（成本 "+hold.cost.toFixed(2)+"）":"")+"</div>"+
+ '<div style="margin:10px 0"><input type="number" id="sh" min="0" value="'+sharesInput+'" oninput="sharesInput=+this.value;updEst()"></div>'+
+ '<div class="chips">'+[["1/4仓",0.25],["半仓",0.5],["全仓",1]].map(c=>'<button onclick="setFrac('+c[1]+')">'+c[0]+"</button>").join("")+"</div>"+
+ '<div class="sub" id="est"></div>'+
+ '<button class="btn" style="margin-top:10px" '+(atUp(s)?"disabled":"")+' onclick="askTrade(\'buy\')">'+(atUp(s)?"涨停，买不进":"买入")+"</button>";
+ if(hold)h+='<div class="chips">'+[["卖1/4",0.25],["卖一半",0.5],["全部卖出",1]].map(c=>'<button onclick="askSell('+c[1]+')">'+c[0]+"</button>").join("")+"</div>";
+ h+="</div>";$("app").innerHTML=h;updEst();drawChart(s);
+}
+function updEst(){const s=S.stocks[detail];const e=$("est");if(e)e.textContent="预计花费约 "+fmt((sharesInput||0)*s.price)+"（成交价以确认时为准）";}
+function setFrac(f){const s=S.stocks[detail];sharesInput=Math.floor(S.cash*f/s.price);render();}
+function askTrade(side){const s=S.stocks[detail];const sh=Math.floor(sharesInput||0);
+ if(sh<=0)return alert("先填股数啊");if(sh*s.price>S.cash)return alert("现金不够，少买点");
+ pending={side,name:s.name,shares:sh};showConfirm();}
+function askSell(f){const s=S.stocks[detail];const hold=S.holdings[s.name];if(!hold)return;
+ if(atDown(s))return alert("跌停了，卖不出");
+ const sh=f>=1?hold.shares:Math.max(1,Math.floor(hold.shares*f));
+ pending={side:"sell",name:s.name,shares:sh};showConfirm();}
+function showConfirm(){const s=S.stocks.find(x=>x.name===pending.name);const amt=pending.shares*s.price;
+ const hold=S.holdings[pending.name];
+ let extra=pending.side==="buy"?"买完剩现金 "+fmt(S.cash-amt):
+   "这笔盈亏约 "+fmt((s.price-hold.cost)*pending.shares);
+ $("sheet").innerHTML="<h3 style='margin:0 0 8px'>确认"+(pending.side==="buy"?"买入":"卖出")+" "+pending.name+"</h3>"+
+ '<div class="line"><span>股数</span><b>'+pending.shares+' 股</b></div>'+
+ '<div class="line"><span>现价</span><b>'+s.price.toFixed(2)+'</b></div>'+
+ '<div class="line"><span>金额</span><b>'+fmt(amt)+'</b></div>'+
+ '<div class="line"><span></span><span>'+extra+"</span></div>"+
+ '<button class="btn" onclick="doTrade()">确认'+(pending.side==="buy"?"买入":"卖出")+"</button>"+
+ '<button class="btn" style="background:#232c44;color:#e8ecf4;margin-top:8px" onclick="closeModal()">取消</button>';
+ $("modal").classList.add("show");}
+function closeModal(){$("modal").classList.remove("show");pending=null;}
+function doTrade(){const s=S.stocks.find(x=>x.name===pending.name);const amt=pending.shares*s.price;
+ if(pending.side==="buy"){if(amt>S.cash){closeModal();return alert("现金不够了");}
+  S.cash-=amt;const h=S.holdings[s.name]||{shares:0,cost:0};
+  h.cost=(h.cost*h.shares+amt)/(h.shares+pending.shares);h.shares+=pending.shares;S.holdings[s.name]=h;}
+ else{const h=S.holdings[s.name];if(!h||pending.shares>h.shares){closeModal();return;}
+  S.cash+=amt;h.shares-=pending.shares;if(h.shares<=0)delete S.holdings[s.name];}
+ S.trades.unshift({side:pending.side,name:s.name,shares:pending.shares,price:s.price,t:Date.now()});
+ closeModal();save();render();}
+function drawChart(s){const cv=$("chart");if(!cv)return;const c=cv.getContext("2d");
+ c.clearRect(0,0,720,440);
+ if(chartMode==="line"){const d=s.hist.slice(-120);if(d.length<2)return;
+  const mn=Math.min(...d,s.open),mx=Math.max(...d,s.open),rg=(mx-mn)||1;
+  const Y=v=>420-(v-mn)/rg*400;
+  c.strokeStyle="#3a4566";c.setLineDash([6,6]);c.beginPath();c.moveTo(0,Y(s.open));c.lineTo(720,Y(s.open));c.stroke();c.setLineDash([]);
+  c.strokeStyle=pct(s)>=0?"#ff4d4f":"#2ecc71";c.lineWidth=3;c.beginPath();
+  d.forEach((v,i)=>{const x=i/(d.length-1)*712+4;i?c.lineTo(x,Y(v)):c.moveTo(x,Y(v));});c.stroke();
+  c.fillStyle="#8b94a7";c.font="22px sans-serif";c.fillText("高 "+mx.toFixed(2),8,26);c.fillText("低 "+mn.toFixed(2),8,434);
+ }else{const cs=s.candles.concat(s.cur?[s.cur]:[]).slice(-36);if(!cs.length){c.fillStyle="#8b94a7";c.font="24px sans-serif";c.fillText("K线积累中，20秒一根…",180,220);return;}
+  const mn=Math.min(...cs.map(x=>x.l)),mx=Math.max(...cs.map(x=>x.h)),rg=(mx-mn)||1;
+  const Y=v=>420-(v-mn)/rg*400,w=720/cs.length;
+  cs.forEach((k,i)=>{const x=i*w+w/2,col=k.c>=k.o?"#ff4d4f":"#2ecc71";c.strokeStyle=col;c.fillStyle=col;c.lineWidth=2;
+   c.beginPath();c.moveTo(x,Y(k.h));c.lineTo(x,Y(k.l));c.stroke();
+   const y1=Y(Math.max(k.o,k.c)),y2=Y(Math.min(k.o,k.c));c.fillRect(x-w*0.32,y1,w*0.64,Math.max(2,y2-y1));});
+  [5,10].forEach((n,idx)=>{c.strokeStyle=idx?"#7aa2ff":"#ffd166";c.lineWidth=2;c.beginPath();let started=false;
+   cs.forEach((k,i)=>{if(i<n-1)return;const ma=cs.slice(i-n+1,i+1).reduce((a,x)=>a+x.c,0)/n;
+    const x=i*w+w/2;started?c.lineTo(x,Y(ma)):c.moveTo(x,Y(ma));started=true;});c.stroke();});
+  c.fillStyle="#ffd166";c.font="20px sans-serif";c.fillText("MA5",8,24);
+  c.fillStyle="#7aa2ff";c.fillText("MA10",70,24);}}
+function renderHold(){const tot=totalAssets();let h='<div class="card assets"><div><div class="k">总资产</div><div class="v">'+fmt(tot)+'</div></div>'+
+ '<div><div class="k">现金</div><div class="v">'+fmt(S.cash)+"</div></div></div>";
+ const names=Object.keys(S.holdings);
+ if(!names.length)h+='<div class="card">还没买股票，去行情页挑一只吧。</div>';
+ else{h+='<div class="card" style="padding:4px 0">';names.forEach(n=>{const s=S.stocks.find(x=>x.name===n);
+  const hold=S.holdings[n],pl=(s.price-hold.cost)*hold.shares,plp=(s.price/hold.cost-1)*100;
+  h+='<div class="row" onclick="openDetail('+S.stocks.indexOf(s)+')"><div class="nm"><b>'+n+'</b><div class="sub">'+
+   hold.shares+" 股 · 成本 "+hold.cost.toFixed(2)+" · 现价 "+s.price.toFixed(2)+'</div></div>'+
+   '<div class="pr"><b class="'+cls(pl)+'">'+(pl>=0?"+":"")+fmt(pl)+'</b><span class="'+cls(pl)+'">'+(plp>=0?"+":"")+plp.toFixed(2)+"%</span></div></div>";});h+="</div>";}
+ if(S.trades.length){h+='<div class="card"><b>交易记录</b>'+S.trades.slice(0,20).map(t=>
+  '<div class="line" style="display:flex;justify-content:space-between;padding:6px 0;color:#c6cddc"><span>'+
+  (t.side==="buy"?"买入":"卖出")+" "+t.name+" "+t.shares+"股</span><span>"+t.price.toFixed(2)+"</span></div>").join("")+"</div>";}
+ h+='<div class="card"><button class="btn" style="background:#232c44;color:#ff8a8a" onclick="resetAll()">重置账户（恢复10万）</button></div>';
+ $("app").innerHTML=h;}
+function resetAll(){if(confirm("确定重置？持仓和记录都会清空。")){S=seed();detail=null;save();render();}}
+function renderNews(){let h='<div class="card" style="padding:4px 0">';
+ if(!S.news.length)h+='<div class="news">暂无新闻，等等就有。</div>';
+ S.news.forEach(n=>{const i=n.sym?S.stocks.findIndex(s=>s.name===n.sym):-1;
+  h+='<div class="news" '+(i>=0?'onclick="openDetail('+i+')"':"")+'>'+
+   (n.dir>0?'<span class="up">利好</span> ':n.dir<0?'<span class="down">利空</span> ':"")+
+   esc(n.text)+'<br><small>'+new Date(n.t).toLocaleTimeString("zh-CN")+"</small></div>";});
+ $("app").innerHTML=h+"</div>";}
+function renderGuide(){$("app").innerHTML='<div class="card guide"><h3>股票是啥？</h3>'+
+ '<p>买股票就是买一家公司的一小份。公司赚钱、大家看好，股价涨，你卖掉就赚差价；反之就亏。这里全是虚拟钱，10万本金随便练。</p>'+
+ '<h3>怎么玩？</h3><p>行情页点一只股票 → 选股数（新手用1/4仓，别一把全仓）→ 确认买入。涨了在持仓里点进去卖出落袋。</p>'+
+ '<h3>交易日和涨跌停</h3><p>这里5分钟算一天，每天涨跌幅重新算。一天最多涨10%（涨停，买不进）、最多跌10%（跌停，卖不出），和A股一个规矩。</p>'+
+ '<h3>K线怎么看？</h3><p>一根蜡烛=20秒。红的表示这段时间涨了，绿的跌了。黄线MA5、蓝线MA10是平均价，股价在均线上面偏强。</p>'+
+ '<h3>新闻有用吗？</h3><p>利好新闻会把股价推上去，同板块的股票也会跟着动一点；利空反之。看到利好再追要小心，可能已经涨完了。</p>'+
+ '<h3>新手大坑</h3><p>①一把全仓一只股 ②跌了死扛不卖 ③涨一点就慌着卖、跌了才割肉。分散买、留点现金，心态稳最重要。</p>'+
+ '<p class="sub">数据存在你手机浏览器里，换手机/清缓存会重置。</p></div>';}
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+render();setInterval(tick,TICK);setInterval(()=>{const left=Math.max(0,DAY_MS-(Date.now()-S.dayStart));$("dayInfo").textContent="第"+S.day+"天 · 收盘倒计时 "+Math.floor(left/60000)+":"+String(Math.floor(left%60000/1000)).padStart(2,"0");},1000);
+</script></body></html>
