@@ -4,7 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="data:,">
+<!-- log129 add-to-home-screen (PWA): manifest + icons live in
+     assets/ with relative paths so they resolve under the
+     GitHub Pages /wangan/ subpath too. No service worker on
+     purpose — the game updates often and a stale cached build
+     is worse than a network open; iOS standalone needs none. -->
+<meta name="theme-color" content="#050914">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WANGAN無限">
+<link rel="manifest" href="assets/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
 <!-- log126: start the engine parts + hero car downloading in
      parallel while the page parses. The garage gate now waits
      only for the hero car (RX-7, ~4MB) instead of all seven
