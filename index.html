@@ -27,7 +27,7 @@
 <link rel="preload" as="script" href="assets/three.min.js">
 <link rel="preload" as="script" href="assets/DRACOLoader.js">
 <link rel="preload" as="script" href="assets/meshopt_decoder.js">
-<!-- build log118-127: car-free start backdrop, forced landscape stage, roller-door garage entry, carbon pedals, auto-nitro, log126 fast boot (hero-only gate + model cache), log127 frame-rate pass (no transmission scene pass, half-rate shadows, dynamic resolution) 2026-12-18 -->
+<!-- build log118-130: car-free start backdrop, forced landscape stage, roller-door garage entry, carbon pedals, auto-nitro, log126 fast boot (hero-only gate + model cache), log127 frame-rate pass (no transmission scene pass, half-rate shadows, dynamic resolution), log128 click-through guard, log129 PWA, log130 racing HUD (big digital cluster, rpm arc, nitro ring, bend warning) 2026-12-18 -->
 <script>
 /* hero-car preload, skipped when the model cache already has
    it (log126) so a warm open does not re-download 4MB behind
@@ -1352,6 +1352,76 @@
   body.land .pedal{width:84px}
   body.land #btnGas{height:122px}
   body.land #btnBrake{width:98px;height:90px}
+
+  /* ================= racing HUD (log130) =================
+     Big digital cluster bottom-right, sitting just above the
+     pedals so the four keys and the road centre stay clear;
+     position/gap enlarged top-left; progress tug + minimap
+     kept but quieted. Dark disc, hairlines, gold accents —
+     same language as the showroom UI. */
+  #posBox{padding:6px 14px 8px;border:1px solid rgba(219,232,255,.22)}
+  #pos{font-size:58px;letter-spacing:-.02em}
+  #pos small{font-size:22px;color:var(--gold)}
+  #gap{font-size:16px;margin-top:3px}
+  #gapVal{font-size:22px;font-weight:900;color:var(--gold);
+    font-variant-numeric:tabular-nums}
+  #tugWrap{opacity:.6;max-width:440px}
+  #tug{height:7px}
+  #tugLabels{font-size:10px}
+  #remain{font-size:11.5px}
+  #remain b{font-size:13px}
+  #speedo,#openSpeedBox{background:transparent;padding:0;top:auto;
+    right:calc(10px + var(--sa-r));
+    bottom:calc(152px + var(--sa-bp))}
+  #dialCanvas,#openDialCanvas{width:min(184px,calc(var(--sh)*.27));
+    height:auto;aspect-ratio:1;margin-left:auto}
+  #openMap{width:118px;height:118px;opacity:.84;border-width:1px}
+  body.land #pos{font-size:46px}
+  body.land #pos small{font-size:18px}
+  body.land #gap{font-size:14.5px}
+  body.land #gapVal{font-size:19px}
+  body.land #tugWrap{max-width:380px}
+  body.land #speedo,body.land #openSpeedBox{top:auto;
+    bottom:calc(140px + var(--sa-bp))}
+  body.land #dialCanvas,body.land #openDialCanvas{
+    width:min(146px,calc(var(--sh)*.375))}
+  body.land #openMap{width:104px;height:104px}
+
+  /* bend warning: red chevrons pinned to the edge the road
+     bends toward, in the free band above steering (left) /
+     above the cluster (right) so nothing else is covered */
+  #bendWarn{position:absolute;top:122px;display:none;z-index:8;
+    flex-direction:column;align-items:center;gap:5px;
+    padding:8px 12px 7px;background:rgba(24,4,8,.66);
+    border:1px solid rgba(255,90,60,.45);pointer-events:none}
+  #bendWarn.show{display:flex}
+  #bendWarn.left{left:calc(10px + var(--sa-l))}
+  #bendWarn.right{right:calc(10px + var(--sa-r))}
+  #bendWarn .chevs{display:flex;gap:7px;padding:2px 4px}
+  #bendWarn.left .chevs{flex-direction:row-reverse}
+  #bendWarn .chev{width:17px;height:17px;flex:0 0 auto;
+    border-top:5px solid var(--danger);
+    border-right:5px solid var(--danger);
+    transform:rotate(45deg);opacity:.25;
+    animation:chevPulse .72s ease-in-out infinite}
+  #bendWarn.left .chev{transform:rotate(-135deg)}
+  #bendWarn .chev:nth-child(2){animation-delay:.14s}
+  #bendWarn .chev:nth-child(3){animation-delay:.28s}
+  #bendWarn.hard{border-color:rgba(255,90,60,.85);
+    background:rgba(40,4,8,.78)}
+  #bendWarn.hard .chev{border-color:#ff3b30;
+    animation-duration:.45s}
+  @keyframes chevPulse{0%,100%{opacity:.22}45%{opacity:1}}
+  #bendDist{font-size:12.5px;font-weight:900;letter-spacing:.08em;
+    color:#ffb4a2;text-shadow:0 1px 6px var(--black);
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  body.land #bendWarn{padding:6px 10px 5px;gap:3px}
+  body.land #bendWarn.left{top:calc(112px + var(--sa-t))}
+  body.land #bendWarn.right{top:calc(56px + var(--sa-t))}
+  body.land #bendWarn .chev{width:14px;height:14px;border-width:4px}
+  body.land #bendDist{font-size:11.5px}
+  @media (prefers-reduced-motion:reduce){
+    #bendWarn .chev{animation:none;opacity:.95}}
 </style>
 </head>
 <body>
@@ -1435,7 +1505,11 @@ window.addEventListener("orientationchange",function(){
       <button class="iconBtn" id="pauseBtn" aria-label="暂停"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2" width="4" height="12" fill="currentColor"/><rect x="9.5" y="2" width="4" height="12" fill="currentColor"/></svg></button>
     </div>
     <div id="speedo">
-      <canvas id="dialCanvas" width="336" height="336" aria-label="速度表"></canvas>
+      <canvas id="dialCanvas" width="384" height="384" aria-label="速度表"></canvas>
+    </div>
+    <div id="bendWarn" aria-hidden="true">
+      <div class="chevs"><span class="chev"></span><span class="chev"></span><span class="chev"></span></div>
+      <div id="bendDist">弯道</div>
     </div>
     <div id="popup"></div>
     <div id="count" class="num">3</div>
@@ -1583,7 +1657,7 @@ window.addEventListener("orientationchange",function(){
     <canvas id="openMap" width="296" height="296"></canvas>
     <button id="openExitBtn">◀ 回车房</button>
     <div id="openSpeedBox">
-      <canvas id="openDialCanvas" width="336" height="336" aria-label="速度表"></canvas>
+      <canvas id="openDialCanvas" width="384" height="384" aria-label="速度表"></canvas>
     </div>
   </div>
 
@@ -8833,122 +8907,159 @@ function updateCamera(dt){
   updateCarLights(px,roadY(p.s),pz,fx,fz,p.s,true);
 }
 
-/* ---- realistic speedometer dial (race + open city share it) ----
-   0-320 km/h, 270-degree sweep, red zone from 260, rpm arc inside,
-   needle smoothed toward the true speed. Face is prerendered. */
+/* ---- racing instrument cluster (log130, race + open share it) ----
+   Big digital speed in the middle, segmented rpm light-arc
+   (green -> gold -> orange -> red, red zone flashes), nitro as
+   the outer ring (full = white-hot pulse + N2O FULL). Face is
+   prerendered; redraws are bucketed (whole km/h, 1% rpm/nitro,
+   flash phase) so a steady cruise costs no canvas work at all —
+   the log127 dial-skip discipline, kept. */
 var dialFaces={};
+function dialAng(f){return (135+270*clamp(f,0,1))*Math.PI/180;}
 function dialFace(size){
   if(dialFaces[size])return dialFaces[size];
   var cv=document.createElement("canvas");cv.width=cv.height=size;
-  var c=cv.getContext("2d"),cx=size/2,cy=size/2,R=size/2-6;
-  var g=c.createRadialGradient(cx,cy-R*0.4,R*0.1,cx,cy,R);
-  g.addColorStop(0,"rgba(27,39,69,.60)");
-  g.addColorStop(0.75,"rgba(10,17,34,.56)");
-  g.addColorStop(1,"rgba(5,8,15,.64)");
+  var c=cv.getContext("2d"),cx=size/2,cy=size/2,R=size/2-4;
+  var g=c.createRadialGradient(cx,cy-R*0.42,R*0.08,cx,cy,R);
+  g.addColorStop(0,"rgba(16,24,48,.84)");
+  g.addColorStop(0.72,"rgba(8,13,28,.86)");
+  g.addColorStop(1,"rgba(3,5,12,.90)");
   c.beginPath();c.arc(cx,cy,R,0,Math.PI*2);c.fillStyle=g;c.fill();
-  c.lineWidth=size*0.016;c.strokeStyle="rgba(150,195,255,.75)";c.stroke();
-  c.beginPath();c.arc(cx,cy,R*0.93,0,Math.PI*2);
-  c.lineWidth=1.5;c.strokeStyle="rgba(120,170,255,.28)";c.stroke();
-  function ang(v){return (135+270*clamp(v,0,320)/320)*Math.PI/180;}
-  /* red zone 260-320 */
-  c.beginPath();c.arc(cx,cy,R*0.865,ang(260),ang(320));
-  c.lineWidth=size*0.055;c.strokeStyle="rgba(255,45,60,.9)";c.stroke();
-  /* rpm arc track */
-  c.beginPath();c.arc(cx,cy,R*0.52,ang(0),ang(320));
-  c.lineWidth=size*0.03;c.strokeStyle="rgba(120,170,255,.22)";c.stroke();
-  for(var v=0;v<=320;v+=10){
-    var major=v%40===0,mid=v%20===0,a=ang(v);
-    var r1=R*(major?0.80:(mid?0.835:0.86)),r2=R*0.905;
+  c.lineWidth=1.5;c.strokeStyle="rgba(219,232,255,.30)";c.stroke();
+  /* gold hairline just inside the rim */
+  c.beginPath();c.arc(cx,cy,R*0.988,0,Math.PI*2);
+  c.lineWidth=Math.max(1.5,size*0.004);
+  c.strokeStyle="rgba(255,210,62,.45)";c.stroke();
+  /* nitro ring track (outer) */
+  c.beginPath();c.arc(cx,cy,R*0.925,dialAng(0),dialAng(1));
+  c.lineWidth=size*0.038;c.lineCap="butt";
+  c.strokeStyle="rgba(94,231,255,.16)";c.stroke();
+  /* rpm segment track, red zone tinted */
+  var SEG=44,i;
+  c.lineWidth=size*0.07;
+  for(i=0;i<SEG;i++){
+    var f=(i+0.5)/SEG;
     c.beginPath();
-    c.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);
-    c.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2);
-    c.lineWidth=major?size*0.018:size*0.01;
-    c.strokeStyle=v>=260?"#ff5a64":(major?"#ffffff":"rgba(190,215,255,.65)");
+    c.arc(cx,cy,R*0.80,dialAng(i/SEG+0.004),dialAng((i+1)/SEG-0.004));
+    c.strokeStyle=f>0.88?"rgba(255,59,48,.30)":"rgba(190,215,255,.11)";
     c.stroke();
-    if(major){
-      c.fillStyle=v>=260?"#ff8a92":"#eaf2ff";
-      c.font="900 "+Math.round(size*0.098)+"px system-ui,sans-serif";
-      c.textAlign="center";c.textBaseline="middle";
-      c.fillText(String(v),cx+Math.cos(a)*R*0.685,
-        cy+Math.sin(a)*R*0.685);
-    }
   }
-  c.fillStyle="#8fb0e8";
-  c.font="800 "+Math.round(size*0.06)+"px system-ui,sans-serif";
-  c.textAlign="center";
-  c.fillText("km/h",cx,cy-R*0.30);
+  /* inner hairline */
+  c.beginPath();c.arc(cx,cy,R*0.665,dialAng(0),dialAng(1));
+  c.lineWidth=1.5;c.strokeStyle="rgba(219,232,255,.16)";c.stroke();
+  c.textAlign="center";c.textBaseline="middle";
+  c.fillStyle="rgba(143,176,232,.95)";
+  c.font="800 "+Math.round(size*0.052)+"px system-ui,sans-serif";
+  c.fillText("挡 位",cx,cy-R*0.615);
+  c.fillStyle="rgba(143,176,232,.95)";
+  c.font="800 "+Math.round(size*0.056)+"px system-ui,sans-serif";
+  c.fillText("km/h",cx,cy+R*0.40);
   dialFaces[size]=cv;return cv;
 }
 function drawDial(cv,kmh,rpm01,nitro01,gear){
   if(!cv)return;
-  var size=cv.width,c=cv.getContext("2d"),cx=size/2,cy=size/2,R=size/2-6;
-  var shown=cv._shown===undefined?kmh:cv._shown;
-  shown+=(kmh-shown)*0.22; /* needle smoothing */
-  if(Math.abs(kmh-shown)<0.05)shown=kmh;
-  cv._shown=shown;
-  /* log127: the 336px dial (shadow-blurred arcs) was redrawn
-     every frame; skip when nothing visible moved — under
-     ~1km/h of needle travel on an 84px dial is sub-degree */
+  var size=cv.width,c=cv.getContext("2d"),cx=size/2,cy=size/2,R=size/2-4;
+  var shown=Math.round(Math.abs(kmh));
+  var rpmB=Math.round(clamp(rpm01,0,1)*100);
+  var nitB=Math.round(clamp(nitro01||0,0,1)*100);
+  var red=rpm01>0.88,full=(nitro01||0)>0.985;
+  /* flash phase joins the cache key so the red zone / full
+     tank keep blinking even when the numbers sit still */
+  var phase=(red||full)?Math.floor(performance.now()/170)%2:0;
   var last=cv._drawn;
-  if(last&&Math.abs(shown-last.kmh)<0.9&&
-     Math.abs(rpm01-last.rpm)<0.01&&
-     Math.abs((nitro01||0)-last.nitro)<0.01&&
-     gear===last.gear)return;
-  cv._drawn={kmh:shown,rpm:rpm01,nitro:nitro01||0,gear:gear};
+  if(last&&last.kmh===shown&&last.rpm===rpmB&&last.nitro===nitB&&
+     last.gear===gear&&last.phase===phase)return;
+  cv._drawn={kmh:shown,rpm:rpmB,nitro:nitB,gear:gear,phase:phase};
   c.clearRect(0,0,size,size);
   c.drawImage(dialFace(size),0,0);
-  function ang(v){return (135+270*clamp(v,0,320)/320)*Math.PI/180;}
-  /* nitro arc: outer cyan ring, full = bright */
-  if(nitro01!==undefined){
-    c.beginPath();c.arc(cx,cy,R*0.955,ang(0),ang(320));
-    c.lineWidth=size*0.034;c.strokeStyle="rgba(80,180,255,.22)";c.stroke();
+  c.lineCap="butt";
+  /* nitro outer ring; full tank burns white-hot */
+  if(nitB>0){
+    if(full){
+      c.beginPath();c.arc(cx,cy,R*0.925,dialAng(0),dialAng(1));
+      c.lineWidth=size*0.075;
+      c.strokeStyle=phase?"rgba(140,240,255,.34)":"rgba(80,200,255,.16)";
+      c.stroke();
+    }
     c.beginPath();
-    c.arc(cx,cy,R*0.955,ang(0),ang(clamp(nitro01,0,1)*320));
-    c.strokeStyle=nitro01>0.92?"#d8fbff":"#35c8ff";
-    c.shadowColor="rgba(60,200,255,.9)";
-    c.shadowBlur=nitro01>0.92?size*0.05:size*0.02;
-    c.stroke();c.shadowBlur=0;
-    c.fillStyle="#7fd8ff";
-    c.font="900 "+Math.round(size*0.064)+"px system-ui,sans-serif";
-    c.textAlign="center";c.textBaseline="middle";
-    c.fillText("N2O",cx,cy+R*0.52);
+    c.arc(cx,cy,R*0.925,dialAng(0),dialAng(nitB/100));
+    c.lineWidth=size*0.038;
+    c.strokeStyle=full?(phase?"#ffffff":"#8df2ff"):"#35c8ff";
+    c.stroke();
   }
-  /* rpm arc (thin, inside) */
-  var ra=ang(clamp(rpm01,0,1)*320);
-  c.beginPath();c.arc(cx,cy,R*0.52,ang(0),ra);
-  c.lineWidth=size*0.03;
-  c.strokeStyle=rpm01>0.88?"#ff3b30":(rpm01>0.7?"#ffd23e":"#27e07c");
-  c.stroke();
-  /* needle */
-  var a=ang(shown);
-  c.save();c.translate(cx,cy);c.rotate(a);
-  c.beginPath();
-  c.moveTo(-R*0.16,-size*0.017);c.lineTo(R*0.84,0);
-  c.lineTo(-R*0.16,size*0.017);c.closePath();
-  c.fillStyle="#ff8a1f";c.shadowColor="rgba(255,110,20,.8)";
-  c.shadowBlur=size*0.03;c.fill();c.restore();
-  c.beginPath();c.arc(cx,cy,size*0.052,0,Math.PI*2);
-  c.fillStyle="#dfe9ff";c.fill();
-  c.lineWidth=2;c.strokeStyle="#5a76a8";c.stroke();
+  /* rpm light-arc: lit segments climb green -> gold -> red */
+  var SEG=44,lit=Math.round(clamp(rpm01,0,1)*SEG),i;
+  c.lineWidth=size*0.07;
+  for(i=0;i<lit;i++){
+    var f=(i+0.5)/SEG;
+    c.beginPath();
+    c.arc(cx,cy,R*0.80,dialAng(i/SEG+0.004),dialAng((i+1)/SEG-0.004));
+    c.strokeStyle=f>0.88?(phase?"rgba(255,59,48,.35)":"#ff3b30")
+      :f>0.74?"#ff9a1f":f>0.60?"#ffd23e":"#2fe07c";
+    c.stroke();
+  }
+  if(red&&phase){ /* red-zone flash on the inner hairline */
+    c.beginPath();c.arc(cx,cy,R*0.665,dialAng(0),dialAng(1));
+    c.lineWidth=Math.max(2,size*0.008);
+    c.strokeStyle="rgba(255,59,48,.85)";c.stroke();
+  }
+  c.textAlign="center";c.textBaseline="middle";
   if(gear!==undefined){
     c.fillStyle="#ffd23e";
-    c.font="900 italic "+Math.round(size*0.145)+"px system-ui,sans-serif";
-    c.textAlign="center";c.textBaseline="middle";
-    c.fillText(String(gear),cx,cy+R*0.30);
+    c.font="900 italic "+Math.round(size*0.125)+"px system-ui,sans-serif";
+    c.fillText(String(gear),cx,cy-R*0.45);
   }
+  /* the number itself */
+  c.font="900 italic "+Math.round(size*0.285)+
+    "px 'Arial Black',Arial,sans-serif";
+  c.fillStyle="rgba(0,0,0,.55)";
+  c.fillText(String(shown),cx+2,cy+R*0.03+3);
+  c.fillStyle=shown>=305?"#ff8a76":shown>=260?"#ffe9a8":"#ffffff";
+  c.fillText(String(shown),cx,cy+R*0.03);
+  /* nitro state in the arc's bottom gap */
+  c.font="900 "+Math.round(size*0.062)+"px system-ui,sans-serif";
+  c.fillStyle=full?(phase?"#ffffff":"#8df2ff"):"rgba(127,216,255,.9)";
+  c.fillText(full?"N2O FULL":"N2O",cx,cy+R*0.66);
 }
 var hudCache={};
 function setText(id,val){if(hudCache[id]!==val){hudCache[id]=val;$(id).textContent=val;}}
+/* bend warning (log130): scan the centreline curvature ahead
+   (lookahead grows with speed, ~2.7 s of road) and pin red
+   chevrons to the edge the road bends toward. Checked every
+   4th HUD tick; DOM touched only when side/severity/distance
+   bucket changes, so it costs nothing per frame. */
+var bendTick=0;
+function updateBendWarn(p){
+  var el=$("bendWarn");if(!el)return;
+  var look=clamp(p.v*2.7,90,240),bestK=0,firstD=-1,d,k;
+  for(d=30;d<=look;d+=18){
+    k=curvatureAt(CUR_TRACK,p.s+d);
+    if(firstD<0&&Math.abs(k)>0.00072)firstD=d;
+    if(Math.abs(k)>Math.abs(bestK))bestK=k;
+  }
+  var sev=Math.abs(bestK);
+  /* approaching only: once the bend is under the wheels the
+     road itself is the warning, so the chevrons go out */
+  var show=sev>0.00072&&firstD>40&&p.v>12&&S.mode==="race";
+  var key=show?(bestK>0?"R":"L")+(sev>0.0021?"2":"1"):"";
+  if(hudCache.bend!==key){
+    hudCache.bend=key;
+    el.className=key?("show "+(bestK>0?"right":"left")+
+      (sev>0.0021?" hard":"")):"";
+  }
+  if(show)setText("bendDist","弯道 "+Math.round(firstD/10)*10+"m");
+}
 function updateHud(){
   var p=S.p,r=S.r,kmh=p.v*3.6,gap=p.s-r.s;
   var cap=S.playerEff?S.playerEff.nitroCap:100;
   drawDial($("dialCanvas"),kmh,rpmOf(kmh),clamp(p.nitro/cap,0,1),
     kmh<1?"N":gearOf(kmh));
+  if((bendTick=(bendTick+1)%4)===0)updateBendWarn(p);
   var ahead=gap>=0;
   if(hudCache.pos!==ahead){
     hudCache.pos=ahead;
     $("pos").innerHTML=ahead?'1<small>st</small>':'2<small>nd</small>';
-    $("pos").style.color=ahead?"#3dff7a":"#fff";
+    $("pos").style.color=ahead?"#ffd23e":"#fff";
     document.querySelector("#gap").firstChild.textContent=ahead?"领先 ":"落后 ";
   }
   setText("gapVal",Math.abs(Math.round(gap))+"m");
