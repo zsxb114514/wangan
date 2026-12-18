@@ -71,8 +71,24 @@
   /* log120 roller-door entry: garage UI stays hidden while the
      shutter opens / camera pushes in, then fades in */
   #menu,#musicBar{transition:opacity .55s ease}
-  body.shuttering #menu,body.shuttering #musicBar{
-    opacity:0;pointer-events:none!important}
+  body.shuttering #menu,body.shuttering #musicBar{opacity:0}
+  /* log128 click-through fix: pointer-events:none on a parent
+     does NOT block children that re-enable it (#menuBottom,
+     .carArrow, .raceTrackBtn all set auto), so the PLAY tap's
+     ghost click landed on the garage buttons underneath —
+     联机对战 sits right where START ENGINE was. Block the
+     whole subtree during the shutter and during the short
+     ui-guard window after every screen transition. */
+  body.shuttering #menu,body.shuttering #menu *,
+  body.shuttering #musicBar,body.shuttering #musicBar *,
+  body.ui-guard #menu,body.ui-guard #menu *,
+  body.ui-guard #musicBar,body.ui-guard #musicBar *,
+  body.ui-guard #mpPanel,body.ui-guard #mpPanel *,
+  body.ui-guard #tune,body.ui-guard #tune *,
+  body.ui-guard #result,body.ui-guard #result *,
+  body.ui-guard #dayNightPick,body.ui-guard #dayNightPick *,
+  body.ui-guard #pauseShade,body.ui-guard #pauseShade *{
+    pointer-events:none!important}
   #shutterHint{position:absolute;left:50%;z-index:35;display:none;
     bottom:calc(18px + var(--sa-bp));
     transform:translateX(-50%);padding:5px 14px;pointer-events:none;
@@ -751,7 +767,11 @@
       transparent 60%,rgba(2,6,20,.62))}
   body.day #bgScrim{background:linear-gradient(180deg,rgba(4,24,64,.38),
     transparent 34%,transparent 62%,rgba(4,20,52,.5))}
-  #bootLoad.done{opacity:0;pointer-events:none}
+  /* log128: keep intercepting taps while fading out (JS sets
+     display:none at 550ms) so the PLAY tap's release/click
+     dies on this shield instead of retargeting to the garage
+     button underneath */
+  #bootLoad.done{opacity:0}
   .bootInner{position:relative;z-index:1;flex:1;display:flex;
     flex-direction:column;align-items:center;justify-content:space-between;
     padding:calc(calc(var(--sh)*.08) + var(--sa-t)) 16px
@@ -5854,6 +5874,43 @@ function finishBootGate(){
    prefers-reduced-motion skips it outright.
    Stage-2 background loading is untouched. Returning from a
    race never replays it. */
+/* ---- log128 click-through (ghost click) guard ----
+   PLAY and the shutter-skip react on pointerdown, so the
+   screen changes under the finger before the tap's click is
+   synthesized; that click then hit-tests against whatever
+   garage button sits at the same spot (联机对战 under START
+   ENGINE) and fires it. Cure in depth: (1) CSS blocks the
+   whole garage-UI subtree while shuttering / ui-guarding,
+   (2) the fading start screen keeps intercepting taps,
+   (3) this guard swallows any click dispatched inside the
+   window after a transition, capture-phase, before it can
+   reach a button. Armed on PLAY, on entering the garage,
+   on shutter end (skip or natural) and on returning to the
+   menu from result / pause / lobby. */
+var UI_GUARD={until:0,timer:null};
+function guardUI(ms){
+  var until=performance.now()+(ms||650);
+  if(until>UI_GUARD.until)UI_GUARD.until=until;
+  document.body.classList.add("ui-guard");
+  if(UI_GUARD.timer)clearTimeout(UI_GUARD.timer);
+  /* schedule against the latest deadline, not this call's
+     window: a short guard armed inside a longer one must
+     not strand the ui-guard class on forever */
+  (function arm(){
+    UI_GUARD.timer=setTimeout(function(){
+      UI_GUARD.timer=null;
+      if(performance.now()>=UI_GUARD.until)
+        document.body.classList.remove("ui-guard");
+      else arm();
+    },Math.max(30,UI_GUARD.until-performance.now()+60));
+  })();
+}
+window.addEventListener("click",function(e){
+  if(performance.now()<UI_GUARD.until){
+    e.preventDefault();e.stopPropagation();
+    e.stopImmediatePropagation();
+  }
+},true);
 var SHUTTER={active:false,played:false,t:0,hemi:1.15,moon:1.75,
   clunked:false};
 function playShutterSound(){
@@ -5897,6 +5954,9 @@ function startShutterEntry(){
 function endShutterEntry(){
   if(!SHUTTER.active)return;
   SHUTTER.active=false;
+  guardUI(700); /* log128: the skip tap's click (or a PLAY
+    finger released as the door finishes) must not land on
+    the garage button underneath */
   if(garageDoorFront){
     garageDoorFront.scale.y=1;garageDoorFront.position.y=2.45;
   }
@@ -5935,12 +5995,20 @@ function updateShutter(dt){
   moonLight.intensity=SHUTTER.moon*(0.35+0.65*lk);
   if(t>=2.5)endShutterEntry();
 }
-window.addEventListener("pointerdown",function(){
-  if(SHUTTER.active)endShutterEntry(); /* tap anywhere skips */
+window.addEventListener("pointerdown",function(e){
+  if(SHUTTER.active){
+    /* tap anywhere skips; log128: consume the tap so it
+       cannot also start a garage drag / button press, and
+       endShutterEntry arms the click guard for its click */
+    e.stopPropagation();e.preventDefault();
+    endShutterEntry();
+  }
 },true);
 function enterBootGarage(){
   if(bootGate.entered||!bootGate.ready)return;
   bootGate.entered=true;bootGate.active=false;
+  guardUI(900); /* log128: garage UI deaf while the start
+    screen fades and the shutter starts */
   var el=$("bootLoad");
   if(el){
     el.classList.add("done");
@@ -6336,7 +6404,12 @@ function playIgnition(){
   }
   window.addEventListener("resize",bootShowBg);
 })();
-function bootPlayTap(){
+function bootPlayTap(e){
+  /* log128: consume the tap outright and arm the guard so
+     its trailing click can never fall through to the garage
+     button under START ENGINE （联机对战） */
+  if(e){e.stopPropagation();e.preventDefault();}
+  guardUI(900);
   if(bootGate.started)return;
   /* press ritual + ignition sound, but enter immediately:
      never gate the tap on the animation (log117 keeps the
@@ -8049,6 +8122,9 @@ function finishRace(won){
   },1500);
 }
 function toMenu(){
+  guardUI(650); /* log128: returning from result / pause /
+    lobby — the tap that brought us here must not ghost
+    through to a garage button at the same spot */
   if(MP.active)mpTeardown(true);
   $("mpPanel").style.display="none";
   $("mpToast").classList.remove("show");
@@ -13185,6 +13261,7 @@ window.__shuto={S:S,traffic:traffic,renderer:renderer,scene:scene,
   swapState:function(){return {active:!!swapAnim,camK:swapCamK,
     bootActive:bootGate.active};},
   shutter:SHUTTER,endShutterEntry:endShutterEntry,
+  uiGuard:UI_GUARD,guardUI:guardUI,
   startShutterEntry:startShutterEntry,
   loadStats:loadStats,DRS:DRS,
   frameStats:function(){return{frameCount:frameCount,
