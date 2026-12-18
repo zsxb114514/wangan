@@ -928,6 +928,18 @@
   #stage2Bar{height:100%;width:100%;transform:scaleX(0);transform-origin:left center;
     background:linear-gradient(90deg,var(--blue),var(--cyan));
     box-shadow:0 0 14px rgba(53,224,255,.8);transition:transform .25s ease}
+  /* log131: wait detail + escape hatch buttons (retry / enter
+     degraded / cancel) so a stalled download never freezes
+     race entry on a dead progress bar */
+  #stage2Wait{pointer-events:none}
+  #stage2Sub{margin-top:5px;font-size:12px;font-weight:700;color:var(--ink-2)}
+  #stage2Btns{display:none;margin-top:12px;gap:8px;justify-content:center;flex-wrap:wrap}
+  #stage2Btns.on{display:flex}
+  #stage2Btns button{pointer-events:auto;cursor:pointer;font-family:inherit;
+    font-size:13px;font-weight:900;letter-spacing:.05em;padding:8px 14px;
+    color:var(--gold-soft);background:rgba(8,16,40,.85);
+    border:1.5px solid rgba(255,210,62,.65)}
+  #stage2Btns button:active{background:rgba(120,70,10,.7);color:var(--white)}
 
   /* ---- wide screens (>=19:10 landscape):
      backdrop stays plain cover (no contain band, no blurred
@@ -1488,7 +1500,13 @@ window.addEventListener("orientationchange",function(){
   <div id="shutterHint">点任意处跳过</div>
   <div id="stage2Wait" role="status" aria-label="后台加载中">
     <div id="stage2Text">第二阶段加载中…</div>
+    <div id="stage2Sub"></div>
     <div id="stage2BarWrap"><div id="stage2Bar"></div></div>
+    <div id="stage2Btns">
+      <button id="stage2RetryBtn" type="button">重试下载</button>
+      <button id="stage2DegradeBtn" type="button">直接进入</button>
+      <button id="stage2CancelBtn" type="button">取消</button>
+    </div>
   </div>
 
   <div id="hud">
@@ -4952,7 +4970,8 @@ function npcSwapIn(id){
   if(typeof OPEN!=="undefined"&&OPEN.npcs)
     OPEN.npcs.forEach(function(n){swap(n,n.color);});
 }
-var npcLoadDoneCb=null,npcLoadTries={},npcSettledIds={},npcInFlight=0;
+var npcLoadDoneCb=null,npcLoadTries={},npcSettledIds={},npcInFlight=0,
+    npcInFlightIds={};
 /* NPC cars download three at a time in stage 2 (log 114); a car
    that exhausts its retries counts as settled so entering a race
    is never blocked forever — the procedural stand-in keeps
@@ -4965,7 +4984,8 @@ function startNpcLoads(onDone){
   if(onDone)npcLoadDoneCb=onDone;
   if(!npcLoadQueue){
     npcLoadQueue=Object.keys(NPC_MODELS).filter(function(id){
-      return !npcTemplates[id]&&!npcSettledIds[id];});
+      return !npcTemplates[id]&&!npcSettledIds[id]&&
+        !npcInFlightIds[id];});
   }
   if(!THREE.GLTFLoader||!THREE.DRACOLoader){
     setTimeout(function(){startNpcLoads();},900);return;
@@ -4973,11 +4993,11 @@ function startNpcLoads(onDone){
   ensureGltfLoader();
   while(npcLoadQueue.length&&npcInFlight<3){
     (function(id){
-      npcInFlight++;
+      npcInFlight++;npcInFlightIds[id]=1;
       if(typeof bootTaskState==="function")
         bootTaskState("npc:"+id,"loading");
       loadGlb(NPC_MODELS[id].url,NPC_MODELS[id].bytes,"low",function(gltf){
-        npcInFlight--;
+        npcInFlight--;delete npcInFlightIds[id];
         try{
           npcTemplates[id]=npcPrepare(id,gltf.scene);
           npcSwapIn(id);
@@ -4994,13 +5014,15 @@ function startNpcLoads(onDone){
         if(e&&e.loaded&&typeof bootTaskProgress==="function")
           bootTaskProgress("npc:"+id,e.loaded);
       },function(){
-        npcInFlight--;
+        npcInFlight--;delete npcInFlightIds[id];
         npcLoadTries[id]=(npcLoadTries[id]||0)+1;
         if(npcLoadTries[id]<=3){
           if(typeof bootTaskState==="function")
             bootTaskState("npc:"+id,"retry");
           setTimeout(function(){
-            if(npcLoadQueue)npcLoadQueue.unshift(id);
+            if(npcLoadQueue&&!npcInFlightIds[id]&&
+               npcLoadQueue.indexOf(id)<0)
+              npcLoadQueue.unshift(id);
             startNpcLoads();
           },1200*npcLoadTries[id]);
         }else{
@@ -5024,6 +5046,22 @@ function npcLoadPump(){
     if(cb)cb();
     if(typeof checkStage2Wait==="function")checkStage2Wait();
   }
+}
+/* log131: re-kick NPC downloads that exhausted retries or
+   never got queued (force clears the settled flag); an
+   in-flight id is never queued twice */
+function kickNpcLoads(force){
+  var missing=Object.keys(NPC_MODELS).filter(function(id){
+    return !npcTemplates[id]&&!npcInFlightIds[id];
+  });
+  if(!missing.length)return;
+  if(!npcLoadQueue)npcLoadQueue=[];
+  missing.forEach(function(id){
+    if(force){delete npcSettledIds[id];npcLoadTries[id]=0;}
+    if(!npcSettledIds[id]&&npcLoadQueue.indexOf(id)<0)
+      npcLoadQueue.push(id);
+  });
+  startNpcLoads();
 }
 
 /* ================= audio (synthesised) ================= */
@@ -5542,20 +5580,28 @@ function assetCache(){
   if(assetCacheOff||!("caches" in window))
     return Promise.resolve(null);
   if(!assetCachePromise){
-    try{
-      assetCachePromise=caches.open(WANGAN_CACHE).then(function(c){
-      caches.keys().then(function(keys){
-        keys.forEach(function(k){
-          if(k.indexOf("wangan-assets-")===0&&k!==WANGAN_CACHE)
-            caches.delete(k);
-        });
-      }).catch(function(){});
-        return c;
-      }).catch(function(){assetCacheOff=true;return null;});
-    }catch(e){
-      assetCacheOff=true;
-      assetCachePromise=Promise.resolve(null);
-    }
+    /* log131: caches.open can hang in some webviews; cap it so
+       model loads fall back to network instead of waiting */
+    assetCachePromise=new Promise(function(resolve){
+      var done=false;
+      var to=setTimeout(function(){
+        if(!done){done=true;assetCacheOff=true;resolve(null);}
+      },6000);
+      function fin(c){
+        if(done)return;done=true;clearTimeout(to);resolve(c);
+      }
+      try{
+        caches.open(WANGAN_CACHE).then(function(c){
+          caches.keys().then(function(keys){
+            keys.forEach(function(k){
+              if(k.indexOf("wangan-assets-")===0&&k!==WANGAN_CACHE)
+                caches.delete(k);
+            });
+          }).catch(function(){});
+          fin(c);
+        }).catch(function(){assetCacheOff=true;fin(null);});
+      }catch(e){assetCacheOff=true;fin(null);}
+    });
   }
   return assetCachePromise;
 }
@@ -5580,26 +5626,56 @@ function ensureGltfLoader(){
    miss -> stream-download with real byte progress, store a
    copy, parse. A corrupt cache entry evicts itself and
    retries once from the network. onProgress receives
-   {loaded,total} like GLTFLoader.load did. */
+   {loaded,total} like GLTFLoader.load did.
+   log131 stall timeouts on every leg: a fetch that hangs
+   without erroring (flaky mobile pipe) used to leave the
+   in-flight counters stuck forever, so the race-entry gate
+   waited on a download that would never settle and the
+   loading bar froze. Cache phase >8s falls back to network;
+   network >20s without a byte aborts into the existing
+   retry machinery; decode/parse >45s errors out. */
 function loadGlb(url,bytes,priority,onLoad,onProgress,onError){
-  var loader=ensureGltfLoader(),settled=false;
-  function ok(g){if(!settled){settled=true;onLoad(g);}}
-  function err(e){if(!settled){settled=true;onError(e);}}
+  var loader=ensureGltfLoader(),settled=false,fetchStarted=false,
+      ctrl=null,stallTimer=null,parseTimer=null,cacheTimer=null;
+  function clearTimers(){
+    if(stallTimer)clearTimeout(stallTimer);
+    if(parseTimer)clearTimeout(parseTimer);
+    if(cacheTimer)clearTimeout(cacheTimer);
+    stallTimer=parseTimer=cacheTimer=null;
+  }
+  function ok(g){
+    if(settled)return;settled=true;clearTimers();
+    if(ctrl){try{ctrl.abort();}catch(e){}}
+    onLoad(g);
+  }
+  function err(e){
+    if(settled)return;settled=true;clearTimers();onError(e);
+  }
+  function armStall(ms){
+    if(stallTimer)clearTimeout(stallTimer);
+    stallTimer=setTimeout(function(){
+      if(ctrl){try{ctrl.abort();}catch(e){}}
+      err(new Error("download stalled: "+url));
+    },ms);
+  }
   function parse(buf,fromCache){
-    try{
-      loader.parse(buf,"assets/",ok,function(e){
-        if(fromCache){
-          assetCache().then(function(c){
-            if(c)c.delete(url);});
-          fetchNet();
-        }else err(e);
-      });
-    }catch(e){
-      if(fromCache){
+    if(settled)return;
+    if(stallTimer){clearTimeout(stallTimer);stallTimer=null;}
+    if(cacheTimer){clearTimeout(cacheTimer);cacheTimer=null;}
+    parseTimer=setTimeout(function(){
+      err(new Error("decode timeout: "+url));
+    },45000);
+    function parseErr(e){
+      if(settled)return;
+      if(parseTimer){clearTimeout(parseTimer);parseTimer=null;}
+      if(fromCache&&!fetchStarted){
         assetCache().then(function(c){if(c)c.delete(url);});
         fetchNet();
-      }else err(e);
+      }else if(!fetchStarted)err(e);
+      /* else the network leg is already running; it settles us */
     }
+    try{loader.parse(buf,"assets/",ok,parseErr);}
+    catch(e){parseErr(e);}
   }
   function store(buf){
     /* off the critical path: decode starts first */
@@ -5616,18 +5692,27 @@ function loadGlb(url,bytes,priority,onLoad,onProgress,onError){
     },0);
   }
   function fetchNet(){
+    if(fetchStarted||settled)return;
+    fetchStarted=true;
+    if(cacheTimer){clearTimeout(cacheTimer);cacheTimer=null;}
     loadStats.cacheMisses++;
     var init={};
     if(priority)init.priority=priority;
+    if(window.AbortController){
+      ctrl=new AbortController();init.signal=ctrl.signal;
+    }
+    armStall(20000);
     fetch(url,init).then(function(resp){
       if(!resp.ok)throw new Error("http "+resp.status);
       var total=bytes||(+resp.headers.get("content-length")||0);
-      if(!resp.body||!resp.body.getReader)
+      if(!resp.body||!resp.body.getReader){
+        armStall(90000); /* no streaming progress on this path */
         return resp.arrayBuffer().then(function(buf){
           if(onProgress)
             onProgress({loaded:buf.byteLength,total:total});
           parse(buf,false);store(buf.slice(0));
         });
+      }
       var reader=resp.body.getReader(),chunks=[],loaded=0;
       function pump(){
         return reader.read().then(function(r){
@@ -5640,6 +5725,7 @@ function loadGlb(url,bytes,priority,onLoad,onProgress,onError){
             return;
           }
           chunks.push(r.value);loaded+=r.value.length;
+          armStall(20000); /* bytes flowing: not stalled */
           if(onProgress)onProgress({loaded:loaded,total:total});
           return pump();
         });
@@ -5647,11 +5733,15 @@ function loadGlb(url,bytes,priority,onLoad,onProgress,onError){
       return pump();
     }).catch(err);
   }
+  cacheTimer=setTimeout(fetchNet,8000);
   assetCache().then(function(c){
+    if(settled||fetchStarted)return null;
     if(!c){fetchNet();return null;}
     return c.match(url).then(function(hit){
+      if(settled||fetchStarted)return null;
       if(!hit){fetchNet();return null;}
       return hit.arrayBuffer().then(function(buf){
+        if(settled||fetchStarted)return;
         loadStats.cacheHits++;
         if(onProgress)
           onProgress({loaded:buf.byteLength,total:buf.byteLength});
@@ -5730,7 +5820,10 @@ function loadRealModel(id,fromQueue){
   var lastPct=-1;
   try{
     loadGlb(cfg.url,cfg.bytes,
-      id===BOOT_HERO?"high":"low",function(gltf){
+      /* log131: the two cars a race waits on outrank the
+         background fleet on the wire, not just the hero */
+      (id===BOOT_HERO||realLoadPriority(id))?"high":"low",
+      function(gltf){
       delete realLoadInFlight[id];
       realLoadTries[id]=0;realLoadFailed[id]=0;
       realTemplates[id]=gltf.scene;
@@ -6107,6 +6200,8 @@ function enterBootGarage(){
 /* ---- stage 2: tracks + Miami + NPC cars in the background ---- */
 var STAGE2={started:false,worldDone:false,worldStep:0,
   worldSteps:null,waitKind:null,waitCb:null,waitTimer:null,
+  waitSince:0,lastKick:0,btnsShown:false,degradeOnce:null,
+  worldChain:false,
   texQueue:[],texSeen:{},texTotal:{world:0,miami:0,npc:0},
   texDone:{world:0,miami:0,npc:0},collected:{}};
 function startStage2(){
@@ -6149,7 +6244,12 @@ function stage2WorldNext(){
     checkStage2Wait();
     return;
   }
+  /* log131: one chain only — ensureStage2 used to spawn a
+     parallel chain on every entry attempt */
+  if(STAGE2.worldChain)return;
+  STAGE2.worldChain=true;
   var run=function(){
+    STAGE2.worldChain=false;
     if(STAGE2.worldDone)return;
     try{STAGE2.worldSteps[STAGE2.worldStep]();}catch(e){}
     STAGE2.worldStep++;
@@ -6244,84 +6344,174 @@ function stage2PrewarmPump(){
 function stage2BucketReady(bucket){
   return STAGE2.texDone[bucket]>=STAGE2.texTotal[bucket];
 }
+/* log131: the entry gate waits only on the core — race:
+   world build (local CPU) + the two real cars; open: Miami
+   settled + player car. NPC cars (~19MB) and texture
+   prewarm no longer block entry: traffic stand-ins drive
+   until npcSwapIn lands the real models, and textures
+   upload on first render. Waiting on all six NPCs meant
+   one stalled download froze race entry indefinitely. */
 function stage2Ready(kind){
   if(kind==="race"){
-    return STAGE2.worldDone&&npcAllSettled()&&
-      stage2BucketReady("world")&&stage2BucketReady("npc")&&
+    return STAGE2.worldDone&&
       !!realTemplates[S.choice]&&!!realTemplates[S.rivalChoice];
   }
   return !!(typeof OPEN!=="undefined"&&OPEN.loadSettled)&&
-    npcAllSettled()&&stage2BucketReady("miami")&&
-    stage2BucketReady("npc")&&!!realTemplates[S.choice];
+    !!realTemplates[S.choice];
+}
+function stage2CarFrac(id){
+  return realTemplates[id]?1:(bootGate.frac[id]||0);
 }
 function stage2Frac(kind){
   var parts=[];
-  function taskFrac(id){return bootGate.frac[id]||0;}
-  var npcIds=Object.keys(NPC_MODELS),npcBytes=0,npcLoaded=0;
-  npcIds.forEach(function(id){
-    npcBytes+=BOOT_BYTES["npc:"+id];
-    npcLoaded+=taskFrac("npc:"+id)*BOOT_BYTES["npc:"+id];
-  });
-  parts.push(npcBytes?npcLoaded/npcBytes:1);
   if(kind==="race"){
-    parts.push(STAGE2.worldDone?1:
-      STAGE2.worldSteps?STAGE2.worldStep/STAGE2.worldSteps.length:0);
-    parts.push(realTemplates[S.choice]?1:taskFrac(S.choice));
-    parts.push(realTemplates[S.rivalChoice]?1:taskFrac(S.rivalChoice));
+    parts.push(STAGE2.worldDone?1:STAGE2.worldSteps?
+      STAGE2.worldStep/STAGE2.worldSteps.length:0);
+    parts.push(stage2CarFrac(S.choice));
+    parts.push(stage2CarFrac(S.rivalChoice));
   }else{
-    parts.push(taskFrac("miami"));
-    parts.push(realTemplates[S.choice]?1:taskFrac(S.choice));
+    parts.push((typeof OPEN!=="undefined"&&OPEN.loadSettled)?1:
+      (bootGate.frac.miami||0));
+    parts.push(stage2CarFrac(S.choice));
   }
-  var texTotal=0,texDone=0;
-  ["world","miami","npc"].forEach(function(b){
-    if(kind==="race"&&b==="miami")return;
-    if(kind!=="race"&&b==="world")return;
-    texTotal+=STAGE2.texTotal[b];texDone+=STAGE2.texDone[b];
-  });
-  if(texTotal)parts.push(texDone/texTotal);
   var sum=0;parts.forEach(function(p){sum+=p;});
   return Math.min(1,sum/parts.length);
+}
+function stage2Detail(kind){
+  function pc(f){return Math.floor(f*100)+"%";}
+  if(kind==="race"){
+    var npcIds=Object.keys(NPC_MODELS);
+    var npcDone=npcIds.filter(function(id){
+      return npcTemplates[id];}).length;
+    return "场景 "+(STAGE2.worldDone?"就绪":pc(STAGE2.worldSteps?
+        STAGE2.worldStep/STAGE2.worldSteps.length:0))+
+      " · 本车 "+pc(stage2CarFrac(S.choice))+
+      " · 对手车 "+pc(stage2CarFrac(S.rivalChoice))+
+      " · 交通车 "+npcDone+"/"+npcIds.length+" 后台补齐";
+  }
+  return "地图 "+((typeof OPEN!=="undefined"&&OPEN.loadSettled)?
+      "就绪":pc(bootGate.frac.miami||0))+
+    " · 本车 "+pc(stage2CarFrac(S.choice));
 }
 function renderStage2Wait(){
   if(!STAGE2.waitKind)return;
   var pct=Math.floor(stage2Frac(STAGE2.waitKind)*100);
   $("stage2Bar").style.transform="scaleX("+(pct/100)+")";
   $("stage2Text").textContent=
-    (STAGE2.waitKind==="race"?"赛道":"迈阿密")+
-    "加载中 · 第二阶段 "+pct+"%";
+    (STAGE2.waitKind==="race"?"赛道":"迈阿密")+"加载中 · "+pct+"%";
+  var sub=$("stage2Sub");
+  if(sub)sub.textContent=stage2Detail(STAGE2.waitKind);
+  /* escape hatch appears on failure or after 10s of waiting */
+  var failed=realLoadFailed[S.choice]||
+    (STAGE2.waitKind==="race"&&realLoadFailed[S.rivalChoice]);
+  var show=!!failed||performance.now()-STAGE2.waitSince>10000;
+  if(show!==STAGE2.btnsShown){
+    STAGE2.btnsShown=show;
+    var b=$("stage2Btns");if(b)b.classList.toggle("on",show);
+  }
 }
-/* gate a mode entry on stage 2: instant when the background
-   load already finished, otherwise a small progress bar */
+function kickStage2Retry(force,kind){
+  promoteRealLoad(S.choice);
+  if((kind||STAGE2.waitKind)==="race")
+    promoteRealLoad(S.rivalChoice);
+  kickNpcLoads(force);
+  if(!STAGE2.worldDone)stage2WorldNext();
+  stage2PrewarmPump();
+}
+function clearStage2Wait(){
+  STAGE2.waitKind=null;STAGE2.waitCb=null;STAGE2.btnsShown=false;
+  if(STAGE2.waitTimer){clearInterval(STAGE2.waitTimer);
+    STAGE2.waitTimer=null;}
+  $("stage2Wait").classList.remove("on");
+  var b=$("stage2Btns");if(b)b.classList.remove("on");
+}
+function cancelStage2Wait(){
+  if(!STAGE2.waitKind)return;
+  clearStage2Wait();
+  popup("已取消加载","#8fd8ff");
+}
+/* degraded entry: world finished synchronously, a missing
+   rival swaps to an already-loaded real car when one exists,
+   otherwise the shell drives and the model attaches the
+   moment it lands (loadRealModel onload). Downloads keep
+   retrying behind the race either way. */
+function degradeStage2Wait(){
+  var kind=STAGE2.waitKind,cb=STAGE2.waitCb;
+  if(!kind)return;
+  clearStage2Wait();
+  if(kind==="race"){
+    if(!STAGE2.worldDone)stage2FinishWorldSync();
+    if(!realTemplates[S.rivalChoice]){
+      var ready=CAR_ORDER.filter(function(id){
+        return id!==S.choice&&realTemplates[id];});
+      if(ready.length){
+        S.rivalChoice=ready[0];S.rivalTuneFor=null;
+        popup("对手车未下载完，已换已就绪车辆","#ffd23e");
+      }
+    }
+  }
+  STAGE2.degradeOnce=kind;
+  kickStage2Retry(true,kind);
+  if(cb)cb();
+}
+/* gate a mode entry on stage 2: instant when the core load
+   already finished, otherwise a progress bar with detail,
+   periodic retry kicks, and a hard 60s degrade cap */
 function ensureStage2(kind,cb){
   stage2AfterCars=false;
   if(!STAGE2.started)startStage2();
   promoteRealLoad(S.choice);
   if(kind==="race")promoteRealLoad(S.rivalChoice);
+  kickNpcLoads(false);
   if(stage2Ready(kind)){cb();return;}
-  if(STAGE2.waitKind)return; /* one wait at a time */
   STAGE2.waitKind=kind;STAGE2.waitCb=cb;
+  STAGE2.waitSince=performance.now();
+  STAGE2.lastKick=STAGE2.waitSince;
+  STAGE2.btnsShown=false;
   $("stage2Wait").classList.add("on");
   renderStage2Wait();
   stage2WorldNext();
   stage2PrewarmPump();
   /* poll as a safety net: some settlers (heightmap image,
      retry timers) do not funnel through checkStage2Wait */
+  if(STAGE2.waitTimer)clearInterval(STAGE2.waitTimer);
   STAGE2.waitTimer=setInterval(checkStage2Wait,250);
 }
 function checkStage2Wait(){
   if(!STAGE2.waitKind)return;
-  if(!stage2Ready(STAGE2.waitKind)){
-    renderStage2Wait();
+  if(stage2Ready(STAGE2.waitKind)){
+    var cb=STAGE2.waitCb;
+    clearStage2Wait();
+    try{renderer.compile(scene,camera);}catch(e){}
+    if(cb)cb();
     return;
   }
-  var cb=STAGE2.waitCb;
-  STAGE2.waitKind=null;STAGE2.waitCb=null;
-  if(STAGE2.waitTimer){clearInterval(STAGE2.waitTimer);
-    STAGE2.waitTimer=null;}
-  $("stage2Wait").classList.remove("on");
-  try{renderer.compile(scene,camera);}catch(e){}
-  if(cb)cb();
+  renderStage2Wait();
+  var now=performance.now(),elapsed=now-STAGE2.waitSince;
+  /* world build is local CPU: never let idle scheduling
+     stall a race entry past 8s */
+  if(STAGE2.waitKind==="race"&&!STAGE2.worldDone&&elapsed>8000){
+    stage2FinishWorldSync();
+    if(stage2Ready("race")){checkStage2Wait();return;}
+  }
+  /* a car that exhausted its retries during the wait gets
+     re-kicked instead of being waited on forever */
+  if(now-STAGE2.lastKick>10000){
+    STAGE2.lastKick=now;
+    kickStage2Retry(false);
+  }
+  if(elapsed>60000)degradeStage2Wait();
 }
+$("stage2RetryBtn").addEventListener("click",function(){
+  if(!STAGE2.waitKind)return;
+  STAGE2.waitSince=performance.now();
+  STAGE2.lastKick=STAGE2.waitSince;
+  kickStage2Retry(true);
+  renderStage2Wait();
+  popup("正在重试下载","#8fd8ff");
+});
+$("stage2DegradeBtn").addEventListener("click",degradeStage2Wait);
+$("stage2CancelBtn").addEventListener("click",cancelStage2Wait);
 /* PLAY: cars preload behind the start screen from the first
    frame; tapping reveals the progress (or enters at once when
    everything is already decoded) */
@@ -8107,17 +8297,21 @@ function computeRaceSpecs(){
   S.rivalEff.grip*=0.96;
 }
 function startCountdown(){
+  doStartCountdown.waitingSince=0;
   if(MP.active){if(MP.isHost)mpTryStart();return;}
   doStartCountdown();
 }
 function doStartCountdown(){
   if(bootGate.active)return;
-  if(STAGE2.waitKind)return;
+  if(STAGE2.waitKind==="race"&&!MP.active)return;
+  if(STAGE2.waitKind)cancelStage2Wait();
+  var degraded=STAGE2.degradeOnce==="race";
+  if(degraded)STAGE2.degradeOnce=null;
   if(MP.active){
     /* a synced start cannot wait on stage 2: finish the world
        build now (NPC stand-ins swap in as their models land) */
     stage2FinishWorldSync();
-  }else if(!stage2Ready("race")){
+  }else if(!degraded&&!stage2Ready("race")){
     ensureStage2("race",function(){
       if(S.mode==="menu"||S.mode==="tune"||S.mode==="finished")
         doStartCountdown();
@@ -8127,23 +8321,32 @@ function doStartCountdown(){
   finishSwapNow(); /* the picked car is final before the grid forms */
   finishLiftNow(); /* car back on the pad before the grid forms */
   initAudio();ensureTraffic();assignCars(false);
-  if(!realTemplates[S.choice]||!realTemplates[S.rivalChoice]){
+  if(!degraded&&
+     (!realTemplates[S.choice]||!realTemplates[S.rivalChoice])){
     retryRealModel(S.choice);retryRealModel(S.rivalChoice);
     var el=$("fdLoading");
-    el.style.display="block";
-    el.textContent="真模型加载中，马上开赛…";
-    if(!doStartCountdown.waiting){
-      doStartCountdown.waiting=true;
+    if(!doStartCountdown.waitingSince)
+      doStartCountdown.waitingSince=performance.now();
+    if(!doStartCountdown.waitPending){
+      doStartCountdown.waitPending=true;
       var wasMp=MP.active;
       setTimeout(function(){
-        doStartCountdown.waiting=false;
+        doStartCountdown.waitPending=false;
         if(wasMp!==MP.active)return;
-        if(S.mode==="menu"||S.mode==="tune"||S.mode==="finished"||S.mode==="lobby")
+        if(S.mode==="menu"||S.mode==="tune"||
+           S.mode==="finished"||S.mode==="lobby")
           doStartCountdown();
       },600);
     }
-    return;
-  }
+    var waited=Math.floor(
+      (performance.now()-doStartCountdown.waitingSince)/1000);
+    el.style.display="block";
+    el.textContent="真模型加载中，马上开赛… "+waited+"s";
+    /* log131: 45s cap (was an unbounded 600ms re-check loop);
+       enter degraded and let the model attach when it lands */
+    if(waited<45)return;
+    doStartCountdown.waitingSince=0;
+  }else doStartCountdown.waitingSince=0;
   $("fdLoading").style.display="none";
   setGarageMode(false); /* leave the garage, free its resources */
   computeRaceSpecs();resetRace();
@@ -12379,10 +12582,12 @@ function buildOpenCity(){
     miamiPart("height",true);
   };
   hImg.onerror=function(){miamiPart("height",false);};
+  setTimeout(function(){miamiPart("height",false);},15000);
   hImg.src="assets/miami_height_v2.png";
   OPEN.mapImg=new Image();
   OPEN.mapImg.onload=function(){OPEN.mapReady=true;miamiPart("map",true);};
   OPEN.mapImg.onerror=function(){miamiPart("map",false);};
+  setTimeout(function(){miamiPart("map",false);},15000);
   OPEN.mapImg.src="assets/miami_minimap_v1.png";
   /* daytime minimap: same geometry, daylight palette (blue sea,
      pale-green land, white roads) so the day city does not carry
@@ -12390,6 +12595,7 @@ function buildOpenCity(){
   OPEN.mapDayImg=new Image();
   OPEN.mapDayImg.onload=function(){OPEN.mapDayReady=true;miamiPart("mapDay",true);};
   OPEN.mapDayImg.onerror=function(){miamiPart("mapDay",false);};
+  setTimeout(function(){miamiPart("mapDay",false);},15000);
   OPEN.mapDayImg.src="assets/miami_minimap_day_v1.png";
   /* map model */
   ensureGltfLoader();
@@ -12851,8 +13057,11 @@ function syncOpenCar(dt){
 }
 function enterOpenMode(day){
   if(bootGate.active)return;
-  if(STAGE2.waitKind)return;
-  if(!stage2Ready("open")){
+  if(STAGE2.waitKind==="open")return;
+  if(STAGE2.waitKind)cancelStage2Wait();
+  var degraded=STAGE2.degradeOnce==="open";
+  if(degraded)STAGE2.degradeOnce=null;
+  if(!degraded&&!stage2Ready("open")){
     ensureStage2("open",function(){enterOpenMode(day);});
     return;
   }
