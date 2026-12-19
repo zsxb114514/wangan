@@ -2,6 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>股票模拟器</title>
+<!-- stock-news-popup 2026-12-19 -->
 <style>
 :root{color-scheme:light dark;--bg:#f2f4f8;--surface:#ffffff;--surface-alt:#eef1f6;--text:#141a24;--dim:#68738a;--border:#e1e6ef;--accent:#b8860b;--gold:#b8860b;--on-accent:#ffffff;--up:#e0243f;--down:#0a9d6c;--radius:14px}
 @media (prefers-color-scheme:dark){:root{--bg:#0b0e14;--surface:#151a24;--surface-alt:#1c2331;--text:#e8ecf3;--dim:#8a94a6;--border:#232b3a;--accent:#f0b90b;--gold:#f0b90b;--on-accent:#141a24;--up:#f6465d;--down:#2ebd85}}
@@ -124,9 +125,24 @@ button:disabled{opacity:.4}
 .sectorrow .sv{width:80px;flex-shrink:0;text-align:right;font-weight:500}
 .subcard{width:100%;text-align:left;border:none;background:var(--surface-alt);border-radius:var(--radius);padding:10px 12px;color:var(--text);display:block;margin-top:8px;font-size:14px;line-height:1.7}
 .oppbtn{width:100%;text-align:left;border:none;background:none;padding:0;color:var(--text);display:block;margin-top:12px}
+/* 新闻弹窗（像消息一样从屏幕上方滑下） */
+#newspop{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;max-width:640px;margin:0 auto;z-index:20;pointer-events:none}
+.popcard{pointer-events:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 12px 32px rgba(0,0,0,.28);padding:12px 14px 14px;cursor:pointer;position:relative;overflow:hidden;animation:popslide .35s cubic-bezier(.2,.9,.3,1.15)}
+.popcard.out{animation:popout .25s ease-in forwards}
+@keyframes popslide{from{transform:translateY(-130%);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes popout{to{transform:translateY(-130%);opacity:0}}
+.popcard .r1{display:flex;gap:8px;align-items:flex-start}
+.popcard .tt{flex:1;min-width:0;font-size:14px;font-weight:600;line-height:1.55}
+.popcard .x{background:none;border:none;color:var(--dim);font-size:15px;padding:0 0 0 4px;min-height:0;flex-shrink:0}
+.popcard .meta{margin-top:6px;font-size:12px;color:var(--dim)}
+.popcard .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--gold);width:100%;transform-origin:left;animation:popbar 6s linear forwards}
+@keyframes popbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+nav button{position:relative}
+.unreaddot{display:inline-block;min-width:16px;height:16px;line-height:16px;border-radius:999px;background:var(--up);color:#fff;font-size:10px;font-weight:700;padding:0 4px;margin-left:4px;vertical-align:2px}
 </style></head><body>
 <div class="wrap">
 <div id="assets"></div>
+<div id="newspop"></div>
 <div id="notice"></div>
 <div id="app"></div>
 </div>
@@ -176,6 +192,8 @@ function load(){
 load();
 let tab="market",detail=null,chartMode="line",sortMode="default",sharesInput=0,pending=null,noticeMsg="",confirmReset=false;
 let deepResult=null,deepPending=null,noticeTimer=null;
+let newsPopupOn=true;try{newsPopupOn=localStorage.getItem("stock-sim-news-popup")!=="0";}catch(e){}
+let unreadNews=0,popQueue=[],popCurrent=null,popTimer=null;
 const $=id=>document.getElementById(id);
 const fmt=n=>"¥"+Math.abs(n).toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmtS=n=>(n<0?"−":"")+fmt(n);
@@ -189,7 +207,38 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 function holdValue(){let t=0;for(const n in S.holdings){const s=S.stocks.find(x=>x.name===n);if(s)t+=S.holdings[n].shares*s.price;}return t;}
 function totalAssets(){return S.cash+holdValue();}
 function clampP(s,p){return Math.min(limitUp(s),Math.max(limitDown(s),Math.max(0.5,+p.toFixed(2))));}
-function pushNews(text,dir){S.news.unshift({text,dir,t:Date.now()});if(S.news.length>60)S.news.length=60;S.lastNews=Date.now();}
+function pushNews(text,dir,name){const item={text:text,dir:dir,t:Date.now(),name:name||null};
+ S.news.unshift(item);if(S.news.length>60)S.news.length=60;S.lastNews=Date.now();
+ if(tab!=="news")unreadNews++;
+ if(newsPopupOn)enqueuePop(item);}
+function newsStock(item){if(item.name)return S.stocks.find(x=>x.name===item.name)||null;
+ return S.stocks.find(x=>item.text.indexOf(x.name)>=0)||null;}
+function enqueuePop(item){popQueue.push(item);if(popQueue.length>6)popQueue.splice(0,popQueue.length-6);
+ if(!popCurrent)showNextPop();}
+function showNextPop(){const item=popQueue.shift();if(!item){popCurrent=null;$("newspop").innerHTML="";return;}
+ popCurrent=item;const st=newsStock(item);
+ $("newspop").innerHTML='<div class="popcard" id="popcard" role="alert" aria-label="新闻弹窗，点开查看" onclick="popClick()">'+
+  '<div class="r1">'+sentimentBadge(item.dir)+'<span class="tt">'+esc(item.text)+"</span>"+
+  '<button class="x" aria-label="关闭新闻弹窗" onclick="event.stopPropagation();dismissPop()">✕</button></div>'+
+  '<div class="meta num" id="popmeta">'+popMetaHTML(item)+"</div>"+
+  '<div class="bar"></div></div>';
+ clearTimeout(popTimer);popTimer=setTimeout(dismissPop,6000);}
+function popMetaHTML(item){const st=newsStock(item);
+ if(!st)return "市场公告 · 点一下看全部新闻";
+ const p=pct(st);return st.name+' 现价 <b class="'+cls(p)+'">'+fmt(st.price)+" "+pctTxt(p)+'</b> · 点一下看这只股票';}
+function refreshPopMeta(){const m=$("popmeta");if(m&&popCurrent)m.innerHTML=popMetaHTML(popCurrent);}
+function dismissPop(){clearTimeout(popTimer);const card=$("popcard");
+ if(!card){popCurrent=null;showNextPop();return;}
+ card.classList.add("out");setTimeout(()=>{popCurrent=null;showNextPop();},240);}
+function popClick(){const item=popCurrent;if(!item)return;const st=newsStock(item);
+ dismissPop();
+ if(st)openDetail(S.stocks.indexOf(st));else go("news");}
+function previewPop(){const item=S.news[0]||{text:"暂时还没有新闻，稍等一会儿就会有",dir:0,t:Date.now(),name:null};
+ popQueue.unshift(item);if(!popCurrent)showNextPop();else dismissPop();}
+function toggleNewsPopup(){newsPopupOn=!newsPopupOn;
+ try{localStorage.setItem("stock-sim-news-popup",newsPopupOn?"1":"0");}catch(e){}
+ if(!newsPopupOn){popQueue=[];if(popCurrent)dismissPop();}
+ render();}
 function tick(){
  const now=Date.now();
  while(now-S.dayStart>=DAY_MS){S.day++;S.dayStart+=DAY_MS;
@@ -205,7 +254,7 @@ function tick(){
   const targets=spread?S.stocks.filter(x=>x.sector===s.sector):[s];
   targets.forEach(x=>{x.drift=mag;x.driftLeft=ticks;});
   if(spread)title=s.sector+"板块集体"+(good?"走强，资金涌入":"走弱，资金撤离")+"（"+title+"）";
-  pushNews(title,good?1:-1);}
+  pushNews(title,good?1:-1,s.name);}
  const mkt=gauss()*0.0016;let sumRet=0;
  S.stocks.forEach(s=>{
   const drift=s.driftLeft>0?s.drift:0;if(s.driftLeft>0)s.driftLeft--;
@@ -219,7 +268,7 @@ function tick(){
 }
 function notice(m){noticeMsg=m;render();clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{noticeMsg="";renderNotice();},4000);}
 function render(){
- renderAssets();renderNotice();renderNav();
+ renderAssets();renderNotice();renderNav();refreshPopMeta();
  if(detail!==null)renderDetail();
  else if(tab==="market")renderMarket();
  else if(tab==="hold")renderHold();
@@ -245,9 +294,10 @@ function renderNotice(){
 }
 function renderNav(){
  $("nav").innerHTML=[["market","行情"],["hold","持仓"],["analysis","分析"],["news","新闻"],["guide","新手指南"]]
-  .map(t=>'<button class="'+(detail===null&&tab===t[0]?"on":"")+'" onclick="go(\''+t[0]+'\')">'+t[1]+"</button>").join("");
+  .map(t=>'<button class="'+(detail===null&&tab===t[0]?"on":"")+'" onclick="go(\''+t[0]+'\')">'+t[1]+
+   (t[0]==="news"&&unreadNews>0?'<span class="unreaddot" aria-label="'+unreadNews+' 条未读新闻">'+(unreadNews>9?"9+":unreadNews)+"</span>":"")+"</button>").join("");
 }
-function go(t){tab=t;detail=null;confirmReset=false;render();window.scrollTo(0,0);}
+function go(t){tab=t;detail=null;confirmReset=false;if(t==="news")unreadNews=0;render();window.scrollTo(0,0);}
 function badge(s){return atUp(s)?' <span class="badge b-up">涨停</span>':atDown(s)?' <span class="badge b-down">跌停</span>':"";}
 function sentimentBadge(dir){return dir>0?'<span class="badge b-up">利好</span>':dir<0?'<span class="badge b-down">利空</span>':'<span class="badge b-gold">公告</span>';}
 function renderMarket(){
@@ -709,7 +759,11 @@ function doReset(){S.cash=PRINCIPAL;S.holdings={};S.trades=[];confirmReset=false
  notice("账户已重置，又是全新的 10 万虚拟资金");}
 function renderNews(){
  let h='<div class="mt5"><h2 class="sec" style="margin-bottom:4px">市场新闻</h2>'+
- '<p class="xs dim" style="margin:0 0 12px">新闻会影响股价：「利好」是好消息，股价容易涨；「利空」是坏消息，股价容易跌；「公告」是市场规则消息。</p>';
+ '<p class="xs dim" style="margin:0 0 12px">新闻会影响股价：「利好」是好消息，股价容易涨；「利空」是坏消息，股价容易跌；「公告」是市场规则消息。新新闻会像消息一样从屏幕上方弹出来，点弹窗能直接跳到那只股票。</p>'+
+ '<div class="card" style="padding:14px 16px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'+
+ '<span class="small" style="font-weight:600">新闻弹窗：'+(newsPopupOn?"开着":"关着")+'</span>'+
+ '<span style="display:flex;gap:8px"><button class="altbtn" onclick="previewPop()">预览弹窗</button>'+
+ '<button class="'+(newsPopupOn?"altbtn":"goldbtn")+'" onclick="toggleNewsPopup()">'+(newsPopupOn?"关掉弹窗":"打开弹窗")+"</button></span></div>";
  S.news.slice(0,30).forEach(n=>{
   h+='<div class="card newscard">'+sentimentBadge(n.dir)+'<div class="bd"><div class="tt">'+esc(n.text)+'</div>'+
   '<div class="tm num">'+new Date(n.t).toLocaleTimeString("zh-CN",{hour12:false})+"</div></div></div>";});
@@ -724,6 +778,7 @@ const GUIDE=[
 ["仓位是啥？","仓位就是你把多少钱压在股票上。钱全买了股票叫全仓，买一半叫半仓。新手别一上来就全仓，留点现金，跌了才有钱补仓、涨了才有钱加仓。"],
 ["持仓、成本价、市值是啥？","持仓是你手里现在有的股票。成本价是你买入的平均价格。市值是这些股票按现在的价格算值多少钱。市值比你花的钱多，就是赚了。"],
 ["新闻为什么影响股价？","利好消息一出，大家都想买，抢的人多了价格就被推高；利空消息一出，大家都想卖，价格就被压低。所以炒股的人都盯着新闻看。"],
+["新闻弹窗是啥？","有新新闻时，屏幕上方会像收到消息一样弹出一张小卡片，写着利好还是利空、那只股票现在多少钱、涨跌多少。点卡片直接跳到那只股票，点右上角 ✕ 关掉，不点的话 6 秒后自己消失。嫌吵可以在「新闻」页关掉弹窗，也能点「预览弹窗」先看看长啥样。底部「新闻」上的红点数字是没看的新新闻条数。"],
 ["大盘指数是啥？","大盘指数是很多只股票涨跌的平均数，反映整个市场的整体行情。大盘整体在跌的时候，你的股票跌了不一定是你选错了，可能只是大环境不好。"],
 ["新手最容易踩的坑","一是把钱全压在一只股票上，跌了躲不开；二是涨了舍不得卖、跌了慌忙割肉，正好反着来；三是听见消息就追高，甚至买在涨停板上，第二天就跌。先在这个模拟盘里把坑踩一遍，不花一分钱。"],
 ["重要提醒","这里的公司、资金、股价全是虚拟的，是程序模拟出来的，和真实股市没有关系。真实炒股风险很大，钱是可能亏没的。先在这里练明白，再考虑要不要碰真的，千万别借钱炒股。"]];
