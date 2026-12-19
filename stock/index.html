@@ -27,11 +27,11 @@ button{font-family:inherit;cursor:pointer;min-height:36px}
 .assets .duo .card{padding:12px}
 .assets .duo .k{font-size:12px;color:var(--dim)}
 .assets .duo .v{font-size:18px;font-weight:600}
-.notice{margin-top:16px;background:var(--surface-alt);border-radius:var(--radius);padding:12px 16px;font-size:14px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.notice{position:fixed;left:16px;right:16px;bottom:calc(64px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;background:var(--surface-alt);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:var(--radius);padding:12px 16px;font-size:14px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;z-index:8}
 .notice button{background:none;border:none;color:var(--dim);font-size:15px;padding:0;min-height:0}
 /* 底栏 */
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav .in{max-width:672px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav .in{max-width:672px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 nav button{background:none;border:none;color:var(--dim);font-size:14px;padding:12px 0}
 nav button.on{color:var(--gold);font-weight:700}
 /* 通用 */
@@ -105,6 +105,25 @@ button:disabled{opacity:.4}
 .guidecard+.guidecard{margin-top:12px}
 .guidecard .t{font-weight:600}
 .guidecard .b{margin-top:4px;font-size:14px;color:var(--dim);line-height:1.7}
+/* 贾维斯分析 */
+.anacard{padding:16px;margin-top:12px}
+.anacard .t{font-weight:600}
+.anacard .b{margin-top:8px;font-size:14px;line-height:1.7}
+.tone{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;flex-shrink:0}
+.tone-buy{background:var(--up)}.tone-sell{background:var(--down)}.tone-warn{background:#d97706}
+.tone-hold{background:var(--gold);color:var(--on-accent)}.tone-watch{background:var(--surface-alt);color:var(--dim)}.tone-nochase{background:#d97706}
+.meter{height:8px;border-radius:999px;background:var(--surface-alt);overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%;border-radius:999px}
+.reason{display:flex;gap:8px;font-size:14px;line-height:1.7;margin-top:6px}
+.reason .dot{color:var(--gold)}
+.suggest{background:var(--surface-alt);border-radius:var(--radius);padding:8px 12px;font-size:14px;font-weight:500;line-height:1.7;margin-top:12px}
+.sectorrow{display:flex;align-items:center;gap:12px;font-size:14px;margin-top:6px}
+.sectorrow .sn{width:64px;flex-shrink:0}
+.sectorrow .bar{flex:1;min-width:0;height:8px;border-radius:999px;background:var(--surface-alt);overflow:hidden}
+.sectorrow .bar i{display:block;height:100%;border-radius:999px}
+.sectorrow .sv{width:80px;flex-shrink:0;text-align:right;font-weight:500}
+.subcard{width:100%;text-align:left;border:none;background:var(--surface-alt);border-radius:var(--radius);padding:10px 12px;color:var(--text);display:block;margin-top:8px;font-size:14px;line-height:1.7}
+.oppbtn{width:100%;text-align:left;border:none;background:none;padding:0;color:var(--text);display:block;margin-top:12px}
 </style></head><body>
 <div class="wrap">
 <div id="assets"></div>
@@ -156,6 +175,7 @@ function load(){
  save();}
 load();
 let tab="market",detail=null,chartMode="line",sortMode="default",sharesInput=0,pending=null,noticeMsg="",confirmReset=false;
+let deepResult=null,deepPending=null,noticeTimer=null;
 const $=id=>document.getElementById(id);
 const fmt=n=>"¥"+Math.abs(n).toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmtS=n=>(n<0?"−":"")+fmt(n);
@@ -197,12 +217,13 @@ function tick(){
  S.index=Math.max(1,+(S.index*(1+sumRet/12)).toFixed(2));
  save();render();
 }
-function notice(m){noticeMsg=m;render();}
+function notice(m){noticeMsg=m;render();clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{noticeMsg="";renderNotice();},4000);}
 function render(){
  renderAssets();renderNotice();renderNav();
  if(detail!==null)renderDetail();
  else if(tab==="market")renderMarket();
  else if(tab==="hold")renderHold();
+ else if(tab==="analysis")renderAnalysis();
  else if(tab==="news")renderNews();
  else renderGuide();
 }
@@ -220,18 +241,26 @@ function renderAssets(){
  '<div class="card"><div class="k">持仓市值（你手里股票值多少钱）</div><div class="v num">'+fmt(holdValue())+"</div></div></div></div>";
 }
 function renderNotice(){
- $("notice").innerHTML=noticeMsg?'<div class="notice"><span>'+esc(noticeMsg)+'</span><button aria-label="关闭提示" onclick="noticeMsg=\'\';render()">✕</button></div>':"";
+ $("notice").innerHTML=noticeMsg?'<div class="notice"><span>'+esc(noticeMsg)+'</span><button aria-label="关闭提示" onclick="noticeMsg=\'\';renderNotice()">✕</button></div>':"";
 }
 function renderNav(){
- $("nav").innerHTML=[["market","行情"],["hold","持仓"],["news","新闻"],["guide","新手指南"]]
+ $("nav").innerHTML=[["market","行情"],["hold","持仓"],["analysis","分析"],["news","新闻"],["guide","新手指南"]]
   .map(t=>'<button class="'+(detail===null&&tab===t[0]?"on":"")+'" onclick="go(\''+t[0]+'\')">'+t[1]+"</button>").join("");
 }
-function go(t){tab=t;detail=null;confirmReset=false;render();}
+function go(t){tab=t;detail=null;confirmReset=false;render();window.scrollTo(0,0);}
 function badge(s){return atUp(s)?' <span class="badge b-up">涨停</span>':atDown(s)?' <span class="badge b-down">跌停</span>':"";}
 function sentimentBadge(dir){return dir>0?'<span class="badge b-up">利好</span>':dir<0?'<span class="badge b-down">利空</span>':'<span class="badge b-gold">公告</span>';}
 function renderMarket(){
  let h='<div class="mt5">';
  if(S.news.length)h+='<button class="card newsbar" onclick="go(\'news\')">'+sentimentBadge(S.news[0].dir)+'<span>'+esc(S.news[0].text)+"</span></button>";
+ {const best=S.stocks.filter(s=>!atUp(s)).sort((a,b)=>analyzeStock(b).score-analyzeStock(a).score)[0];
+  const upN=S.stocks.filter(s=>pct(s)>0.05).length;
+  h+='<button class="card newsbar" style="display:block" aria-label="打开贾维斯分析" onclick="go(\'analysis\')">'+
+   '<span style="display:flex;justify-content:space-between;gap:12px;align-items:center"><span style="font-weight:600">贾维斯分析</span>'+
+   '<span class="small" style="color:var(--gold);font-weight:500;flex-shrink:0">帮我支招 →</span></span>'+
+   '<span class="small dim" style="display:block;margin-top:4px;line-height:1.7">'+
+   (best?"今天 "+upN+" 只在涨。现在相对强的是「"+best.name+"」，点进来我帮你看大盘、体检持仓、挑机会。":"点进来我帮你看大盘、体检持仓、挑机会。")+
+   "</span></button>";}
  h+='<div style="display:flex;justify-content:space-between;align-items:center"><h2 class="sec">股票行情</h2><div>'+
   [["default","默认"],["up","涨幅榜"],["down","跌幅榜"]].map(m=>'<button class="pill '+(sortMode===m[0]?"on":"")+'" onclick="sortMode=\''+m[0]+'\';render()">'+m[1]+"</button>").join("")+"</div></div>";
  h+='<p class="xs dim" style="margin:0 0 12px">红色是涨、绿色是跌（和 A 股一样），涨跌幅是今天的。涨到 +10% 就是涨停、跌到 −10% 就是跌停。点任意一家公司进去就能买。</p>';
@@ -261,7 +290,7 @@ function candlesOf(s){const h=s.hist,cs=[];
  return cs.slice(-40);}
 function renderDetail(){
  const s=S.stocks[detail],p=pct(s),hold=S.holdings[s.name];
- let h='<div class="mt5"><button class="back" onclick="detail=null;render()">← 返回行情</button>'+
+ let h='<div class="mt5"><button class="back" onclick="detail=null;render();window.scrollTo(0,0)">← 返回行情</button>'+
  '<div class="dtitle"><h2>'+s.name+"</h2>"+badge(s)+'<span class="small dim">'+s.sector+" · "+persona(s.vol)+"</span></div>"+
  '<p class="small dim" style="margin:4px 0 0">'+s.desc+"</p>"+
  '<div class="dprice num '+cls(p)+'">'+fmt(s.price)+' <span>今日 '+pctTxt(p)+"</span></div>"+
@@ -278,6 +307,7 @@ function renderDetail(){
   h+='<div class="card holdcard"><div style="font-weight:600">你持有这只股票</div>'+
   '<div class="dim num">'+hold.shares+" 股 · 买入均价 "+fmt(hold.cost)+" · 现在值 "+fmt(hold.shares*s.price)+"</div>"+
   '<div style="font-weight:600" class="'+cls(pl)+'">目前'+(pl>=0?"赚 ":"亏 ")+fmt(pl)+"（"+pctTxt(plp)+'）<span class="dim" style="font-weight:400">卖掉才算真正落袋</span></div></div>';}
+ h+=stockAnalysisCardHTML(s)+deepPanelHTML(s.name);
  const maxBuy=Math.floor(S.cash/s.price);
  h+='<div class="card tradecard"><div class="small" style="font-weight:600">买 / 卖多少股？</div>'+
  '<p class="xs dim" style="margin:4px 0 0">一股就是一小份这家公司。你的现金最多能买 '+maxBuy.toLocaleString("zh-CN")+' 股。也可以按仓位选：仓位就是你把多少钱压在这只股票上。</p>'+
@@ -321,21 +351,21 @@ function showConfirm(){const s=S.stocks.find(x=>x.name===pending.name),amt=pendi
  $("modal").classList.add("show");}
 function closeModal(){$("modal").classList.remove("show");pending=null;}
 $("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal();});
-function doTrade(){const s=S.stocks.find(x=>x.name===pending.name),amt=pending.shares*s.price;
+function doTrade(){const s=S.stocks.find(x=>x.name===pending.name),amt=pending.shares*s.price,sh=pending.shares;
  if(pending.side==="buy"){
   if(atUp(s)){closeModal();return notice(s.name+"涨停了！今天已经涨到顶（+10%），买不进去。等明天开盘，或者看看别的股票");}
   if(amt>S.cash){closeModal();return notice("钱不够：买 "+pending.shares+" 股要 "+fmt(amt)+"，你只有 "+fmt(S.cash)+" 现金");}
   S.cash-=amt;const h=S.holdings[s.name]||{shares:0,cost:0};
   h.cost=(h.cost*h.shares+amt)/(h.shares+pending.shares);h.shares+=pending.shares;S.holdings[s.name]=h;
   S.trades.unshift({side:"buy",name:s.name,shares:pending.shares,price:s.price});
-  closeModal();save();notice("买入成功："+s.name+" "+pending.shares+" 股，花了 "+fmt(amt));}
+  closeModal();save();notice("买入成功："+s.name+" "+sh+" 股，花了 "+fmt(amt));}
  else{const h=S.holdings[s.name];
   if(atDown(s)){closeModal();return notice(s.name+"跌停了！今天已经跌到底（-10%），卖不出去。只能等明天开盘再说");}
   if(!h||pending.shares>h.shares){closeModal();return notice("你只有 "+(h?h.shares:0)+" 股"+s.name+"，卖不了 "+pending.shares+" 股");}
   const pl=(s.price-h.cost)*pending.shares;
   S.cash+=amt;h.shares-=pending.shares;if(h.shares<=0)delete S.holdings[s.name];
   S.trades.unshift({side:"sell",name:s.name,shares:pending.shares,price:s.price});
-  closeModal();save();notice("卖出成功："+s.name+" "+pending.shares+" 股，到账 "+fmt(amt)+"，这笔"+(pl>=0?"赚":"亏")+"了 "+fmt(pl));}}
+  closeModal();save();notice("卖出成功："+s.name+" "+sh+" 股，到账 "+fmt(amt)+"，这笔"+(pl>=0?"赚":"亏")+"了 "+fmt(pl));}}
 function drawChart(s){const cv=$("chart");if(!cv)return;const c=cv.getContext("2d");
  const W=cv.width,H=cv.height;c.clearRect(0,0,W,H);
  const up=cssVar("--up"),down=cssVar("--down"),dim=cssVar("--dim"),gold=cssVar("--gold");
@@ -363,6 +393,294 @@ function drawChart(s){const cv=$("chart");if(!cv)return;const c=cv.getContext("2
    cs.forEach((k,i)=>{if(i<n-1)return;const ma=cs.slice(i-n+1,i+1).reduce((a,x)=>a+x.c,0)/n;
     const x=i*w+w/2;st?c.lineTo(x,Y(ma)):c.moveTo(x,Y(ma));st=true;});c.stroke();});
   $("chartfoot").innerHTML='<span class="chartfoot num" style="width:100%"><span>最低 '+fmt(mn)+'</span><span><span style="color:'+gold+'">—</span> MA5（近5根均价） <span style="color:'+dim+'">—</span> MA10（近10根均价）</span><span>最高 '+fmt(mx)+"</span></span>";}}
+/* ---------- 贾维斯分析：按当前行情实时计算，大白话支招（与 Space 版同规则） ---------- */
+const clampN=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
+const scoreCache={};
+function smoothScore(name,raw){
+ const bucket=Math.floor(Date.now()/TICK),c=scoreCache[name];
+ if(!c){scoreCache[name]={score:raw,bucket:bucket};return raw;}
+ if(c.bucket===bucket)return c.score;
+ const steps=Math.min(3,bucket-c.bucket);
+ const moved=c.score+clampN(raw-c.score,-4*steps,4*steps);
+ scoreCache[name]={score:moved,bucket:bucket};return moved;
+}
+function movingAvg(points,period){
+ if(points.length<period)return null;
+ const slice=points.slice(-period);
+ return slice.reduce((sum,v)=>sum+v,0)/slice.length;
+}
+function analyzeStock(s){
+ const hist=s.hist,changePct=pct(s),held=S.holdings[s.name];
+ const maShort=movingAvg(hist,12); /* 约 48 秒均价 */
+ const maLong=movingAvg(hist,36); /* 约 2.4 分钟均价 */
+ const ref16=hist[Math.max(0,hist.length-16)]||s.price;
+ const momentumPct=ref16>0?(s.price-ref16)/ref16*100:0;
+ let score=50;
+ score+=clampN(changePct*2.4,-24,24);
+ score+=clampN(momentumPct*3,-12,12);
+ const reasons=[];
+ if(maShort!==null&&maLong!==null){
+  if(s.price>maShort&&maShort>maLong){score+=10;
+   reasons.push("价格站在短期均价上面，短期均价又在长期均价上面，趋势偏强（均价就是最近一段时间的平均价格，站在它上面说明买的人更积极）");}
+  else if(s.price<maShort&&maShort<maLong){score-=10;
+   reasons.push("价格在短期均价下面，短期均价也在长期均价下面，趋势偏弱，先别急着接");}
+  else if(s.price>maShort){score+=4;
+   reasons.push("价格刚站上短期均价，有点转强的意思，还得再观察一会儿");}
+  else{score-=4;reasons.push("价格在短期均价下面，短线偏弱");}
+ }
+ if(Math.abs(momentumPct)>=0.8){
+  reasons.push(momentumPct>0
+   ?"最近约 1 分钟涨了 "+momentumPct.toFixed(2)+"%，短线有资金在往里冲"
+   :"最近约 1 分钟跌了 "+Math.abs(momentumPct).toFixed(2)+"%，短线抛压比较明显");
+ }
+ const related=S.news.filter(n=>n.text.indexOf(s.name)>=0&&Date.now()-n.t<10*60*1000);
+ const goodNews=related.filter(n=>n.dir>0).length;
+ const badNews=related.filter(n=>n.dir<0).length;
+ if(goodNews>badNews){score+=7;
+  reasons.push("最近有利好消息，情绪面占便宜（利好就是好消息，容易把价格买上去）");}
+ else if(badNews>goodNews){score-=7;
+  reasons.push("最近有利空消息，情绪面吃亏（利空就是坏消息，容易把价格卖下来）");}
+ if(atUp(s))reasons.push("已经涨停（今天 +10% 到顶），强是强，但现在买不进去");
+ else if(changePct>=7)reasons.push("今天已经涨了 "+changePct.toFixed(2)+"%，离涨停不远，现在追进去容易买在高点");
+ else if(atDown(s))reasons.push("已经跌停（今天 −10% 到底），现在卖不出去，只能等明天");
+ else if(changePct<=-7)reasons.push("今天已经跌了 "+Math.abs(changePct).toFixed(2)+"%，跌得急不等于便宜，别盲目抄底");
+ if(reasons.length===0)reasons.push("走势比较平，没有特别强的方向信号");
+ score=smoothScore(s.name,Math.round(clampN(score,2,98)));
+ const label=score>=70?"强势":score>=58?"偏强":score>=43?"中性":score>=30?"偏弱":"弱势";
+ const trendText=(maShort!==null&&maLong!==null)
+  ?(s.price>maShort&&maShort>maLong?"上升趋势"
+   :s.price<maShort&&maShort<maLong?"下降趋势":"震荡整理")
+  :"数据积累中";
+ let suggestion,tone;
+ if(held){
+  const pnlPct=(s.price/held.cost-1)*100;
+  if(atDown(s)){suggestion="跌停卖不出去，先拿着别慌，明天开盘再看要不要走";tone="warn";}
+  else if(pnlPct>=8){suggestion="已经赚了 "+pnlPct.toFixed(2)+"%，可以考虑先卖一部分落袋，剩下的继续观察";tone="sell";}
+  else if(pnlPct<=-8){suggestion="已经亏了 "+Math.abs(pnlPct).toFixed(2)+"%，认真想想止损：卖掉认亏、把钱拿回来，比死扛着等回本更主动";tone="warn";}
+  else if(score<35){suggestion="走势偏弱，可以考虑减一部分仓，把风险降下来";tone="warn";}
+  else if(score>=65){suggestion="趋势还在，继续持有观察就行，别因为小涨小跌频繁操作";tone="hold";}
+  else{suggestion="先持有观察，等方向更明确了再决定加还是减";tone="hold";}
+ }else if(atUp(s)){suggestion="涨停买不进，别挂单硬追，等明天开盘看它还强不强";tone="watch";}
+ else if(score>=65&&changePct<6){suggestion="可以小仓试探，比如先用 1/4 仓，别一上来全仓压满";tone="buy";}
+ else if(score>=65){suggestion="很强，但今天涨太多了，等它回调一点再考虑，别追高";tone="nochase";}
+ else if(score<=35){suggestion="先别买，弱势股容易越跌越便宜，等它止跌转强再说";tone="watch";}
+ else{suggestion="先观望，没有足够强的买入理由，钱留着等更好的机会";tone="watch";}
+ const pers=persona(s.vol);
+ const riskText=pers==="刺激型"?"这只属于刺激型，涨跌都猛，仓位一定要小"
+  :pers==="稳健型"?"这只属于稳健型，波动小，适合练手和打底仓"
+  :"这只属于活跃型，波动中等，正常仓位就行";
+ return{score:score,label:label,momentumPct:momentumPct,trendText:trendText,
+  reasons:reasons.slice(0,3),suggestion:suggestion,tone:tone,riskText:riskText,
+  goodNews:goodNews,badNews:badNews};
+}
+function toneLabel(tone){
+ return tone==="buy"?"可小仓试":tone==="sell"?"考虑止盈":tone==="warn"?"注意风险"
+  :tone==="hold"?"持有观察":tone==="nochase"?"强但别追高":"先观望";
+}
+function scoreMeterHTML(a){
+ const color=a.score>=58?"var(--up)":a.score<=42?"var(--down)":"var(--gold)";
+ return '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">'+
+  '<span class="xs dim">强弱分（满分 100，越高越强）</span>'+
+  '<span class="num small" style="font-weight:700;color:'+color+'">'+a.score+" · "+a.label+"</span></div>"+
+  '<div class="meter" role="img" aria-label="强弱分 '+a.score+" 分，"+a.label+'"><i style="width:'+a.score+"%;background:"+color+'"></i></div></div>';
+}
+function stockAnalysisCardHTML(s){
+ const a=analyzeStock(s);
+ let h='<div class="card anacard"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center">'+
+  '<span class="t">贾维斯支招</span><span class="tone tone-'+a.tone+'">'+toneLabel(a.tone)+"</span></div>"+
+  '<div style="margin-top:12px">'+scoreMeterHTML(a)+"</div>"+
+  '<p class="xs dim num" style="margin:8px 0 0">'+a.trendText+" · 近 1 分钟 "+pctTxt(a.momentumPct)+" · "+a.riskText+"</p>";
+ a.reasons.forEach(r=>{h+='<div class="reason"><span class="dot" aria-hidden="true">•</span><span>'+r+"</span></div>";});
+ h+='<p class="suggest">我的建议：'+a.suggestion+"</p>"+
+  '<p class="xs dim" style="margin:8px 0 0;line-height:1.7">这是按当前走势、涨跌幅和新闻算的参考，不是保证赚钱。模拟盘里大胆试，真钱别照抄。</p></div>';
+ return h;
+}
+/* 深度分析：国内静态版不联网，用本地规则把趋势/动量/新闻/持仓/风险组合成段 */
+function deepAnalyze(focusName){
+ const all=S.stocks.map(s=>({s:s,a:analyzeStock(s)}));
+ const avg=all.reduce((sum,x)=>sum+pct(x.s),0)/Math.max(1,all.length);
+ const upN=all.filter(x=>pct(x.s)>0.05).length,downN=all.filter(x=>pct(x.s)<-0.05).length;
+ const idxPct=(S.index-S.indexOpen)/S.indexOpen*100;
+ const sectorMap={};
+ all.forEach(x=>{(sectorMap[x.s.sector]=sectorMap[x.s.sector]||[]).push(pct(x.s));});
+ const sectors=Object.keys(sectorMap).map(k=>({sector:k,
+  avg:sectorMap[k].reduce((x,y)=>x+y,0)/sectorMap[k].length})).sort((a,b)=>b.avg-a.avg);
+ const mood=avg>=1.5?"今天整体偏热，赚钱效应不错，但越热越别追高"
+  :avg>=0.3?"今天整体偏强，可以积极一点，但仓位还是要控制"
+  :avg<=-1.5?"今天整体偏冷，先防守，现金留足，别急着抄底"
+  :avg<=-0.3?"今天整体偏弱，操作放慢一点，多看少动"
+  :"今天整体不温不火，适合挑个股，不适合乱买一通";
+ const focus=focusName?all.find(x=>x.s.name===focusName):null;
+ let headline,focusText="";
+ if(focus){
+  headline=focus.s.name+"："+focus.a.label+"（强弱分 "+focus.a.score+"），"+toneLabel(focus.a.tone);
+  const held=S.holdings[focus.s.name];
+  focusText="先说这只：现在 "+fmt(focus.s.price)+"，今天 "+pctTxt(pct(focus.s))+"，"+focus.a.trendText+
+   "，近 1 分钟 "+pctTxt(focus.a.momentumPct)+"。"+focus.a.reasons.join("；")+"。"+
+   (held?("你手里有 "+held.shares+" 股，成本 "+fmt(held.cost)+"，目前"+
+     ((focus.s.price-held.cost)*held.shares>=0?"赚 ":"亏 ")+fmt(Math.abs((focus.s.price-held.cost)*held.shares))+
+     "（"+pctTxt((focus.s.price/held.cost-1)*100)+"）。"):"你现在没持有这只。")+
+   "我的建议："+focus.a.suggestion+"。"+focus.a.riskText+"。";
+ }else{
+  headline=mood.split("，")[0]+"，"+(upN>=downN?"涨的多跌的少":"跌的多涨的少");
+ }
+ const marketView="大盘指数 "+num2(S.index)+"（今日 "+pctTxt(idxPct)+"），"+upN+" 只在涨、"+downN+" 只在跌，"+
+  "全部股票平均 "+pctTxt(avg)+"。"+mood+"。"+
+  (sectors.length?("板块里最强的是「"+sectors[0].sector+"」（平均 "+pctTxt(sectors[0].avg)+"），最弱的是「"+
+   sectors[sectors.length-1].sector+"」（平均 "+pctTxt(sectors[sectors.length-1].avg)+
+   "）。强板块里的股票更容易跟着涨，弱板块里容易被拖累，挑股票先看它在哪个板块。"):"");
+ const holdingsAdvice=Object.keys(S.holdings).map(n=>{
+  const x=all.find(y=>y.s.name===n),held=S.holdings[n];
+  const pl=(x.s.price-held.cost)*held.shares,plp=(x.s.price/held.cost-1)*100;
+  return{name:n,action:toneLabel(x.a.tone),
+   reason:"强弱分 "+x.a.score+"（"+x.a.label+"，"+x.a.trendText+"），你目前"+(pl>=0?"赚 ":"亏 ")+
+    fmt(Math.abs(pl))+"（"+pctTxt(plp)+"）。"+x.a.suggestion+"。"};
+ });
+ const opportunities=all.filter(x=>!S.holdings[x.s.name]&&!atUp(x.s))
+  .sort((a,b)=>b.a.score-a.a.score).slice(0,3)
+  .map(x=>({name:x.s.name,
+   reason:"强弱分 "+x.a.score+"（"+x.a.label+"），今天 "+pctTxt(pct(x.s))+"，"+x.a.trendText+"。"+x.a.suggestion+"。"}));
+ const tot=totalAssets(),cashRatio=tot>0?S.cash/tot*100:0;
+ let maxName=null,maxVal=0;
+ Object.keys(S.holdings).forEach(n=>{const s=S.stocks.find(x=>x.name===n);
+  const v=S.holdings[n].shares*s.price;if(v>maxVal){maxVal=v;maxName=n;}});
+ const concentration=maxName&&tot>0?maxVal/tot*100:0;
+ let riskWarning;
+ if(concentration>=50)riskWarning="「"+maxName+"」一只就占了总资产的 "+concentration.toFixed(0)+
+  "%，太集中了，它一跌你全跟着疼，先把仓位分散开。";
+ else if(cashRatio<10&&Object.keys(S.holdings).length>0)riskWarning="现金只剩 "+cashRatio.toFixed(0)+
+  "%，几乎满仓了。跌下来没钱补仓，涨上去也没钱加仓，比较被动，留点现金在手里。";
+ else if(focus&&persona(focus.s.vol)==="刺激型")riskWarning=focus.s.name+
+  "是刺激型，涨跌都猛，就算看好也只用小仓位，别一把压满。";
+ else riskWarning="别把钱全压在一只股票上，也别涨了舍不得卖、跌了慌忙割肉。先小仓试，方向对了再慢慢加。";
+ return{headline:headline,marketView:marketView,focusText:focusText,
+  holdingsAdvice:holdingsAdvice,opportunities:opportunities,riskWarning:riskWarning,t:Date.now()};
+}
+function runDeep(key){
+ deepPending=key;render();
+ setTimeout(()=>{
+  const focusName=key.indexOf("stock:")===0?key.slice(6):null;
+  deepResult={key:key,data:deepAnalyze(focusName)};
+  deepPending=null;render();
+ },650);
+}
+function deepPanelHTML(focusName){
+ const key=focusName?"stock:"+focusName:"all";
+ const pending=deepPending===key;
+ const result=deepResult&&deepResult.key===key?deepResult.data:null;
+ let h='<div class="card anacard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center">'+
+  '<span class="t">贾维斯深度分析'+(focusName?" · "+focusName:"")+"</span>"+
+  '<button class="goldbtn" '+(pending?"disabled":"")+' onclick="runDeep(\''+key+'\')">'+
+  (pending?"分析中，稍等…":result?"重新分析":"帮我分析一下")+"</button></div>"+
+  '<p class="xs dim" style="margin:4px 0 0;line-height:1.7">点一下，我会结合大盘、你的持仓和最近新闻，认真给你支个招。国内版不联网，这是按本地规则在你手机上算的；下面的即时分析是实时算的，不用等。</p>';
+ if(result){
+  h+='<p style="margin:12px 0 0;font-size:16px;font-weight:700;line-height:1.6">'+result.headline+"</p>";
+  if(result.focusText)h+='<p class="b" style="margin-top:8px">'+result.focusText+"</p>";
+  h+='<p class="b">'+result.marketView+"</p>";
+  if(result.holdingsAdvice.length){
+   h+='<p class="small" style="font-weight:600;margin:12px 0 0">你的持仓，我的建议</p>';
+   result.holdingsAdvice.forEach(a=>{
+    h+='<div class="subcard"><span style="font-weight:600">'+a.name+"</span> "+
+     '<span class="badge b-gold">'+a.action+'</span><span class="dim" style="display:block;margin-top:4px">'+a.reason+"</span></div>";});
+  }
+  if(result.opportunities.length){
+   h+='<p class="small" style="font-weight:600;margin:12px 0 0">值得关注的机会</p>';
+   result.opportunities.forEach(o=>{
+    const i=S.stocks.findIndex(s=>s.name===o.name);
+    h+='<button class="subcard" aria-label="查看'+o.name+'" onclick="openDetail('+i+')">'+
+     '<span style="font-weight:600">'+o.name+'</span><span class="dim" style="display:block;margin-top:4px">'+o.reason+"</span></button>";});
+  }
+  h+='<p class="b dim">提醒：'+result.riskWarning+"</p>"+
+   '<p class="xs dim" style="margin:8px 0 0;line-height:1.7">分析时间 '+
+   new Date(result.t).toLocaleTimeString("zh-CN",{hour12:false})+
+   "。行情一直在变，过几分钟结论就可能不一样。模拟盘练手可以，真钱别照抄。</p>";
+ }
+ return h+"</div>";
+}
+function renderAnalysis(){
+ const all=S.stocks.map(s=>({s:s,a:analyzeStock(s)}));
+ const upN=all.filter(x=>pct(x.s)>0.05).length,downN=all.filter(x=>pct(x.s)<-0.05).length;
+ const limitUpN=all.filter(x=>atUp(x.s)).length,limitDownN=all.filter(x=>atDown(x.s)).length;
+ const avg=all.reduce((sum,x)=>sum+pct(x.s),0)/Math.max(1,all.length);
+ const idxPct=(S.index-S.indexOpen)/S.indexOpen*100;
+ const mood=avg>=1.5?"今天整体偏热，赚钱效应不错，但越热越别追高"
+  :avg>=0.3?"今天整体偏强，可以积极一点，但仓位还是要控制"
+  :avg<=-1.5?"今天整体偏冷，先防守，现金留足，别急着抄底"
+  :avg<=-0.3?"今天整体偏弱，操作放慢一点，多看少动"
+  :"今天整体不温不火，适合挑个股，不适合乱买一通";
+ const sectorMap={};
+ all.forEach(x=>{(sectorMap[x.s.sector]=sectorMap[x.s.sector]||[]).push(pct(x.s));});
+ const sectors=Object.keys(sectorMap).map(k=>({sector:k,
+  avg:sectorMap[k].reduce((x,y)=>x+y,0)/sectorMap[k].length})).sort((a,b)=>b.avg-a.avg);
+ const opportunities=all.filter(x=>!S.holdings[x.s.name]&&!atUp(x.s))
+  .sort((a,b)=>b.a.score-a.a.score).slice(0,3);
+ const weakest=all.slice().sort((a,b)=>a.a.score-b.a.score).slice(0,3);
+ const tot=totalAssets(),cashRatio=tot>0?S.cash/tot*100:0;
+ const heldNames=Object.keys(S.holdings);
+ let maxName=null,maxVal=0;
+ heldNames.forEach(n=>{const s=S.stocks.find(x=>x.name===n);
+  const v=S.holdings[n].shares*s.price;if(v>maxVal){maxVal=v;maxName=n;}});
+ const concentration=maxName&&tot>0?maxVal/tot*100:0;
+ const totalPnlPct=(tot-PRINCIPAL)/PRINCIPAL*100;
+ const healthNotes=[];
+ if(heldNames.length===0)healthNotes.push("你现在是空仓（全是现金），不亏钱，但也赚不到。看准了可以先小仓试一笔。");
+ if(cashRatio<10&&heldNames.length>0)
+  healthNotes.push("现金只剩 "+cashRatio.toFixed(0)+"%，几乎满仓了。跌下来没钱补仓，涨上去也没钱加仓，比较被动。");
+ else if(cashRatio>=70&&heldNames.length>0)
+  healthNotes.push("现金占 "+cashRatio.toFixed(0)+"%，仓位很轻，风险小，但行情好的时候赚得也少。");
+ else if(heldNames.length>0)
+  healthNotes.push("现金占 "+cashRatio.toFixed(0)+"%，进可攻退可守，这个比例对新手比较舒服。");
+ if(concentration>=50&&maxName)
+  healthNotes.push("「"+maxName+"」一只就占了总资产的 "+concentration.toFixed(0)+"%，太集中了，它一跌你全跟着疼。");
+ if(heldNames.length>=2)
+  healthNotes.push("你分散在 "+heldNames.length+" 只股票上，这点做得不错，一只出事不至于全军覆没。");
+ if(totalPnlPct>=5)
+  healthNotes.push("总共已经赚了 "+totalPnlPct.toFixed(2)+"%，记得考虑落袋一部分，账面利润不卖不算数。");
+ if(totalPnlPct<=-5)
+  healthNotes.push("总共亏了 "+Math.abs(totalPnlPct).toFixed(2)+"%，先别想着一把翻本，把仓位降下来、节奏放慢。");
+ let h='<div class="mt5"><h2 class="sec">贾维斯分析</h2>'+
+  '<p class="small dim" style="margin:4px 0 0;line-height:1.7">我帮你盯着大盘、板块和你的持仓。先看大方向，再决定买不买、卖不卖。</p>';
+ h+=deepPanelHTML(null);
+ h+='<div class="card anacard"><div class="t">大盘现在怎么样？</div>'+
+  '<p class="b">'+mood+"。</p>"+
+  '<p class="b dim num">指数 '+num2(S.index)+"（今日 "+pctTxt(idxPct)+"）· "+upN+" 只在涨、"+downN+" 只在跌"+
+  (limitUpN>0?" · "+limitUpN+" 只涨停":"")+(limitDownN>0?" · "+limitDownN+" 只跌停":"")+"</p>"+
+  '<p class="small" style="font-weight:500;margin:12px 0 0">板块强弱（今天平均涨跌）</p>';
+ sectors.forEach(x=>{
+  h+='<div class="sectorrow"><span class="sn">'+x.sector+'</span><span class="bar"><i style="width:'+
+   clampN(50+x.avg*6,4,100)+"%;background:"+(x.avg>=0?"var(--up)":"var(--down)")+'"></i></span>'+
+   '<span class="sv num '+cls(x.avg)+'">'+pctTxt(x.avg)+"</span></div>";});
+ h+='<p class="xs dim" style="margin:8px 0 0;line-height:1.7">板块就是同一类公司，比如汽车、电动车。强板块里的股票更容易跟着涨，弱板块里再努力也容易被拖累。</p></div>';
+ h+='<div class="card anacard"><div class="t">你的持仓体检</div>';
+ healthNotes.forEach(n=>{h+='<div class="reason"><span class="dot" aria-hidden="true">•</span><span>'+n+"</span></div>";});
+ all.filter(x=>S.holdings[x.s.name]).forEach(x=>{
+  const held=S.holdings[x.s.name],pl=(x.s.price-held.cost)*held.shares;
+  h+='<button class="subcard" aria-label="查看'+x.s.name+'分析" onclick="openDetail('+S.stocks.indexOf(x.s)+')">'+
+   '<span style="font-weight:600">'+x.s.name+'</span> <span class="tone tone-'+x.a.tone+'">'+toneLabel(x.a.tone)+"</span> "+
+   '<span class="num '+cls(pl)+'" style="font-weight:500">'+(pl>=0?"赚 ":"亏 ")+fmt(Math.abs(pl))+"</span>"+
+   '<span class="dim" style="display:block;margin-top:4px">'+x.a.suggestion+"</span></button>";});
+ h+="</div>";
+ h+='<div class="card anacard"><div class="t">现在相对值得看的</div>'+
+  '<p class="xs dim" style="margin:4px 0 0;line-height:1.7">按强弱分排的，排前面不等于必涨，只是现在走势和消息面相对占便宜。点进去看详细支招。</p>';
+ opportunities.forEach(x=>{
+  h+='<button class="oppbtn" aria-label="查看'+x.s.name+'" onclick="openDetail('+S.stocks.indexOf(x.s)+')">'+
+   '<span style="display:flex;justify-content:space-between;gap:12px;align-items:center">'+
+   '<span style="min-width:0"><span style="font-weight:600">'+x.s.name+'</span>'+
+   '<span class="xs dim" style="margin-left:8px">'+x.s.sector+" · "+x.a.trendText+"</span></span>"+
+   '<span class="num '+cls(pct(x.s))+'" style="font-weight:600;flex-shrink:0">'+pctTxt(pct(x.s))+"</span></span>"+
+   '<span style="display:flex;align-items:center;gap:12px;margin-top:6px">'+scoreMeterHTML(x.a)+
+   '<span class="tone tone-'+x.a.tone+'">'+toneLabel(x.a.tone)+"</span></span></button>";});
+ h+="</div>";
+ h+='<div class="card anacard"><div class="t">先躲开这些弱的</div>';
+ weakest.forEach(x=>{
+  h+='<div class="small" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:8px">'+
+   '<button class="back" style="color:var(--text);font-weight:500" aria-label="查看'+x.s.name+
+   '" onclick="openDetail('+S.stocks.indexOf(x.s)+')">'+x.s.name+"</button>"+
+   '<span class="num dim">强弱分 '+x.a.score+" · 今日 "+pctTxt(pct(x.s))+"</span></div>";});
+ h+='<p class="xs dim" style="margin:8px 0 0;line-height:1.7">弱势股不是不能买，是别在它还在往下掉的时候硬接。等它止跌、强弱分回升了再看。</p></div>';
+ h+="</div>";
+ $("app").innerHTML=h;
+}
 function renderHold(){
  let h='<div class="mt5"><h2 class="sec" style="margin-bottom:12px">我的持仓</h2>';
  const names=Object.keys(S.holdings);
@@ -373,7 +691,9 @@ function renderHold(){
   const pl=(s.price-hold.cost)*hold.shares,plp=(s.price/hold.cost-1)*100;
   h+='<button class="card poscard" onclick="openDetail('+S.stocks.indexOf(s)+')"><div class="r1"><span style="font-weight:600">'+n+badge(s)+'</span>'+
   '<span class="num" style="font-weight:600" ><span class="'+cls(pl)+'">'+(pl>=0?"赚 ":"亏 ")+fmt(pl)+"（"+pctTxt(plp)+"）</span></span></div>"+
-  '<div class="r2 num">'+hold.shares+" 股 · 买入均价 "+fmt(hold.cost)+" · 现价 "+fmt(s.price)+" · 市值 "+fmt(hold.shares*s.price)+"</div></button>";});
+  '<div class="r2 num">'+hold.shares+" 股 · 买入均价 "+fmt(hold.cost)+" · 现价 "+fmt(s.price)+" · 市值 "+fmt(hold.shares*s.price)+"</div>"+
+  (()=>{const a=analyzeStock(s);return '<div class="small" style="margin-top:8px;line-height:1.7"><span class="tone tone-'+a.tone+'">'+toneLabel(a.tone)+'</span> <span class="dim">'+a.suggestion+"</span></div>";})()+
+  "</button>";});
  h+='<h2 class="sec" style="margin:28px 0 12px">交易记录</h2>';
  if(!S.trades.length)h+='<p class="small dim">还没有交易记录。</p>';
  else h+='<div class="card list">'+S.trades.slice(0,30).map(t=>
